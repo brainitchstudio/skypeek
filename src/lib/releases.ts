@@ -8,6 +8,15 @@ export type Release = { version: string; title: string; changes: string[] };
 // visitor are shown together the next time they open the app.
 export const RELEASES: Release[] = [
   {
+    version: '1.6.1',
+    title: 'Clearer weekend plans',
+    changes: [
+      'Suggested weekend hours now show their rain chance, wind, and temperature ranges, plus a separate backup when one qualifies.',
+      'Thunderstorms and overlapping current NWS alerts are checked before suggesting an outdoor window.',
+      'The planner shows when hourly detail ends, which rain chances are missing, and when forecast data was last fetched.',
+    ],
+  },
+  {
     version: '1.6.0',
     title: 'Plan the weekend in Look Ahead',
     changes: [

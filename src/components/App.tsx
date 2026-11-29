@@ -103,7 +103,7 @@ function Shell() {
       </header>}
       {s.screen === 'today' && <TodayScreen {...common} banner={banner} onHour={i => { setHour(i); nav('hourly'); }} />}
       {s.screen === 'hourly' && <HourlyScreen weather={weather} selected={hour} onSelect={setHour} />}
-      {s.screen === 'days' && <DaysScreen weather={weather} />}
+      {s.screen === 'days' && <DaysScreen weather={weather} nav={nav} />}
       {s.screen === 'radar' && <RadarScreen {...common} />}
       {s.screen === 'alerts' && <AlertsScreen {...common} />}
       {s.screen === 'alertDetail' && <AlertDetailScreen {...common} />}

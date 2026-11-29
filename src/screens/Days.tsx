@@ -1,13 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Pending, StaleNote } from './shared';
+import { Pending, StaleNote, type ScreenProps } from './shared';
 import { Icon } from '@/components/ui';
 import { dailyOutlook } from '@/lib/forecast';
 import { clock, COLORS, temp } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import { weekendPlan } from '@/lib/weekendPlanner';
 import type { Day } from '@/lib/types';
-import type { Weather } from '@/lib/useWeather';
 
 const TRANSITION = 'opacity .4s ease, transform .4s cubic-bezier(.2,.7,.2,1)';
 
@@ -36,12 +35,13 @@ function useDayPanes(start: number) {
   return { p, pick };
 }
 
-export function DaysScreen({ weather }: { weather: Weather }) {
+export function DaysScreen({ weather, nav }: Pick<ScreenProps, 'weather' | 'nav'>) {
   const { s, set } = useSettings();
   const [tab, setTab] = useState<'weekend' | 'ten-day'>('weekend');
   const f = weather.forecast;
   const days = f?.days ?? [];
-  const weekend = useMemo(() => f ? weekendPlan(f.days, f.hours, f.timeZone) : null, [f]);
+  const weekend = useMemo(() => f ? weekendPlan(f.days, f.hours, f.timeZone, new Date(), weather.alerts) : null, [f, weather.alerts]);
+  const activeAlerts = weather.alerts.filter(a => !a.cancelled && (a.endsAt == null || a.endsAt > Date.now()));
   const sel = Math.min(s.day, Math.max(0, days.length - 1));
   const [expandedDay, setExpandedDay] = useState<number | null>(sel);
   const { p, pick } = useDayPanes(sel);
@@ -69,6 +69,10 @@ export function DaysScreen({ weather }: { weather: Weather }) {
     const lo = d.loF ?? d.hiF ?? range.mn, hi = d.hiF ?? lo;
     return { left: `${((lo - range.mn) / span) * 100}%`, width: `${((hi - lo) / span) * 100}%`, background: hi >= 62 ? COLORS.yellow : COLORS.blue };
   };
+  const spanText = (min: number, max: number, format: (n: number) => string) => min === max ? format(min) : `${format(min)}–${format(max)}`;
+  const weekendDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  const windowTime = (iso: string) => clock(new Date(iso), f.timeZone);
+  const coverageThrough = weekend?.coverage.through ? `${new Date(weekend.coverage.through).toLocaleDateString('en-US', { weekday: 'short', timeZone: f.timeZone })} ${windowTime(weekend.coverage.through)}` : null;
 
   return (
     <div className={`screen days look-ahead${tab === 'weekend' ? ' look-ahead-weekend' : ''}`}>
@@ -82,14 +86,24 @@ export function DaysScreen({ weather }: { weather: Weather }) {
         <button type="button" role="tab" id="ten-day-tab" aria-controls="ten-day-panel" aria-selected={tab === 'ten-day'} tabIndex={tab === 'ten-day' ? 0 : -1} onKeyDown={onTabKey} onClick={() => setTab('ten-day')}>10 Day</button>
       </div>
       {tab === 'weekend' && <div id="weekend-panel" role="tabpanel" aria-labelledby="weekend-tab">{weekend ? <section className="weekend-plan" aria-label="Weekend planner">
-        <div className="weekend-intro"><span>WEEKEND PLANNER</span><strong>{weekend.bestDay ? `${new Date(`${weekend.bestDay}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} looks better` : 'A look at the weekend'}</strong><small>Based on forecast rain, wind, and temperature. Check alerts before outdoor plans.</small></div>
+        <div className="weekend-intro"><span>WEEKEND PLANNER</span><strong>{weekend.bestDay ? `${weekendDay(weekend.bestDay)} looks better` : 'A look at the weekend'}</strong><small>Based on forecast rain, wind, and temperature. A chance of precipitation does not guarantee a dry hour.</small></div>
         <div className="weekend-days">{weekend.days.map(d => <article key={d.date}>
           <div><strong>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}</strong>{weekend.bestDay === d.date && <em>Best day</em>}</div>
           <p>{temp(d.hiF, s.units)} high · {d.pop == null ? 'Rain chance unavailable' : `${d.pop}% precipitation chance`} · {d.windMph == null ? 'Wind unavailable' : `${d.windMph} mph wind`}</p>
           <small>{d.source ? `Forecast: ${d.source}` : 'Forecast source unavailable'}</small>
         </article>)}</div>
-        {!!weekend.windows.length && <p className="weekend-window">Best available 3-hour window: <strong>{clock(new Date(weekend.windows[0].start), f.timeZone)}–{clock(new Date(weekend.windows[0].end), f.timeZone)} {new Date(`${weekend.windows[0].date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}</strong></p>}
-        {!weekend.windows.length && weekend.hasHourly && <p className="weekend-window">No comfortable 3-hour outdoor window stands out in the available hourly forecast.</p>}
+        {!!weekend.windows.length && <div className="weekend-windows" aria-label="Suggested outdoor windows">{weekend.windows.map((window, i) => <div className="weekend-window-card" key={window.start}>
+          <span>{i === 0 ? 'BEST FORECAST WINDOW' : 'BACKUP WINDOW'}</span>
+          <strong>{weekendDay(window.date)} · {windowTime(window.start)}–{windowTime(window.end)}</strong>
+          <p>Rain chance {spanText(window.rainPct.min, window.rainPct.max, n => `${n}%`)} per hour · Wind {spanText(window.windMph.min, window.windMph.max, n => `${n} mph`)} · Temperature {spanText(window.tempF.min, window.tempF.max, n => temp(n, s.units))}</p>
+        </div>)}</div>}
+        {weekend.windows.length === 1 && <p className="weekend-window">No separate backup window meets the same checks in the available hourly forecast.</p>}
+        {!weekend.windows.length && <p className="weekend-window">{weekend.hasHourly ? 'No three-hour window clears the rain, wind, temperature, thunderstorm, and current alert checks.' : 'No three-hour hourly stretch is available for this weekend yet.'}</p>}
+        <div className="weekend-context">
+          <p>{coverageThrough ? `Hourly detail available through ${coverageThrough}.` : 'Hourly timing is not available for this weekend; the day cards use the daily forecast.'}{weekend.coverage.missingRainHours > 0 ? ` ${weekend.coverage.missingRainHours} weekend hour${weekend.coverage.missingRainHours === 1 ? ' has' : 's have'} an unavailable or differently defined rain chance.` : ''}</p>
+          <p>{weather.updatedAt ? `Latest forecast data fetched ${weather.updatedAt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: f.timeZone })} at ${clock(weather.updatedAt, f.timeZone)}.` : 'Forecast update time unavailable.'}{weather.staleSince ? ' This forecast may be out of date.' : ''}</p>
+          {activeAlerts.length > 0 ? <div className="weekend-alerts"><strong>{weather.alertFeed.status === 'fresh' ? 'Current NWS alerts' : 'Last known NWS alerts'}</strong>{activeAlerts.map(a => <button type="button" key={a.id} onClick={() => nav('alertDetail', { alertId: a.id })}>{a.title}{a.until ? ` · ${a.until}` : ''}</button>)}<small>Review official alerts before outdoor plans.</small></div> : weather.alertFeed.status !== 'fresh' && <p>Alert status is {weather.alertFeed.status === 'unsupported' ? 'unavailable for this location' : 'unavailable or out of date'}. Check official warnings before outdoor plans.</p>}
+        </div>
       </section> : <div className="weekend-empty">The next weekend is outside the available forecast. Check the 10 Day view for the latest outlook.</div>}</div>}
       {tab === 'ten-day' && <div id="ten-day-panel" role="tabpanel" aria-labelledby="ten-day-tab" className="days-body">
         <div className="day-list">

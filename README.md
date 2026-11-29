@@ -17,7 +17,7 @@ The main screens keep the everyday forecast simple: **Today**, **Hourly**, and *
 | Explore | What you can do |
 | --- | --- |
 | **Forecasts at a glance** | Check current conditions, the next hours, and a 10 day outlook for saved US places. |
-| **Weekend planner** | Compare Saturday and Sunday, and see a three-hour outdoor window when enough hourly data is available. Missing rain chances stay unknown. |
+| **Weekend planner** | Compare Saturday and Sunday, see explained three-hour forecast windows and a separate backup when available, and review current alerts and hourly coverage. Missing rain chances stay unknown. |
 | **Radar with context** | Use NOAA national or station radar, or RainViewer. Play real frames, switch between a flat map and satellite imagery, and turn on storm, lightning, wind, temperature, and alert layers. |
 | **A look ahead** | Continue NOAA national radar playback into clearly labeled HRRR model forecast frames for up to 18 hours. These are simulated weather, separate from observed radar. |
 | **Storm SpotCheck** | Select a storm outline and a spot on the map to see a movement based arrival estimate, the spot forecast, and active warnings. You can also check a spot on its own. |
@@ -77,3 +77,5 @@ Advance the version in `package.json` and `package-lock.json` with `npm version 
 Sky Peek uses NWS and NOAA weather data, Open-Meteo for extended forecasts and place search, OpenStreetMap data through OpenFreeMap, and radar sources including NOAA and RainViewer. Optional OpenWeather, Tomorrow.io, WeatherAPI, and individual lightning products require suitable provider access. Full provider credits appear in **Settings → Data source** and map attribution remains on the radar.
 
 Interface icons are from [Lucide](https://lucide.dev/); weather icons are [Meteocons](https://www.npmjs.com/package/@meteocons/svg-static). For source behavior, measurement limits, and radar implementation details, read the [technical notes](docs/technical-notes.md).
+
+Activity-specific weekend preferences are deferred in the [feature backlog](docs/feature-backlog.md).

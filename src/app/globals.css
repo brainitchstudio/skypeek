@@ -208,6 +208,18 @@ button:hover > .tip, button:focus-visible > .tip { display: block; }
 .look-ahead-weekend .weekend-days strong { font-size: 20px; }
 .look-ahead-weekend .weekend-days p { font-size: 15px; line-height: 1.5; }
 .look-ahead-weekend .weekend-window { grid-column: 1; font-size: 15px; }
+.look-ahead-weekend .weekend-windows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.weekend-window-card { padding: 18px 20px; border: 1px solid #d7e2e3; border-radius: 12px; background: #fff; }
+.weekend-window-card > span { display: block; margin-bottom: 7px; color: var(--blue-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.weekend-window-card > strong { display: block; color: #173f48; font-size: 17px; }
+.weekend-window-card p { margin: 9px 0 0; color: #50666b; font-size: 14px; line-height: 1.5; }
+.weekend-context { display: grid; gap: 7px; color: #4d6267; font-size: 13px; line-height: 1.5; }
+.weekend-context p { margin: 0; }
+.weekend-alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 6px; padding: 12px; border-radius: 10px; background: #fff3e8; }
+.weekend-alerts > strong { width: 100%; color: #6b351b; }
+.weekend-alerts button { padding: 6px 9px; border-radius: 6px; background: #fff; color: #743c1e; text-align: left; font-weight: 600; }
+.weekend-alerts button:focus-visible { outline: 2px solid #743c1e; outline-offset: 2px; }
+.weekend-alerts small { width: 100%; }
 .weekend-empty { max-width: 680px; padding: 28px; border-radius: 14px; background: #f3f8f8; color: #465c61; }
 .weekend-plan { flex: none; display: grid; grid-template-columns: minmax(170px, 1fr) minmax(300px, 2.3fr); gap: 12px 24px; padding: 16px 20px; border: 1px solid #d9e4e6; border-radius: 16px; background: #f3f8f8; }
 .weekend-intro { display: flex; flex-direction: column; gap: 4px; }
@@ -517,6 +529,7 @@ button:hover > .tip, button:focus-visible > .tip { display: block; }
   .weekend-plan { display: block; margin-bottom: 18px; padding: 14px; }
   .look-ahead-weekend .weekend-plan { padding: 20px; }
   .look-ahead-weekend .weekend-days { grid-template-columns: 1fr; }
+  .look-ahead-weekend .weekend-windows { grid-template-columns: 1fr; }
   .look-ahead-weekend .weekend-days article { min-height: 0; }
   .weekend-days { margin-top: 10px; }
   .weekend-window { margin-top: 10px; }
