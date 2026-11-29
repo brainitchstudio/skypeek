@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dedupeCells, followWarning, getGrid, getPointAlerts, getStormReports, gridPoints, lightningTiles, mapStormCells, mapStormReports } from './layers';
-import { RateLimitError, resetBudget } from './budget';
+import { bench, RateLimitError, resetBudget } from './budget';
 
 const NOW = Date.parse('2026-11-05T06:40:00Z');
 const cell = (o: Record<string, unknown> = {}, coordinates: [number, number] = [-84, 35]) => ({
@@ -96,12 +96,20 @@ describe('followWarning', () => {
 });
 
 describe('getPointAlerts', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); resetBudget(); });
   it('gives up on a hung request', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ features: [] })));
     vi.stubGlobal('fetch', fetchMock);
     await getPointAlerts(40, -90);
     expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBeInstanceOf(AbortSignal);
+  });
+  it('does not send a request during an alert-source cooldown', async () => {
+    resetBudget();
+    bench('nwsalerts', 60_000);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(getPointAlerts(40, -90)).rejects.toBeInstanceOf(RateLimitError);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

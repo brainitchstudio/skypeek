@@ -8,6 +8,17 @@ export type Release = { version: string; title: string; changes: string[] };
 // visitor are shown together the next time they open the app.
 export const RELEASES: Release[] = [
   {
+    version: '1.6.0',
+    title: 'Plan the weekend in Look Ahead',
+    changes: [
+      'Look Ahead now has separate Weekend planner and 10 Day views.',
+      'The weekend planner compares Saturday and Sunday and highlights an outdoor window when hourly data supports one.',
+      'Forecast values now come from one eligible source at a time, with source disagreement kept visible.',
+      'Missing hourly forecast times now appear as unavailable instead of disappearing from the timeline.',
+      'The Lab shows browser-local request denials, selected cache hits, and forecast request efficiency.',
+    ],
+  },
+  {
     version: '1.5.0',
     title: 'Forecasts that fit your phone',
     changes: [

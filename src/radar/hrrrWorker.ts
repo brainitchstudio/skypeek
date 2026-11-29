@@ -9,9 +9,19 @@ const COOLDOWN_MS = 60_000;
 
 const scope = self as unknown as { postMessage(m: ForecastReply, transfer?: Transferable[]): void; onmessage: ((e: MessageEvent<ForecastRequest>) => void) | null };
 let cooldownUntil = 0;
-const report = (type: RequestReport) => {
-  if (type === 'bench') cooldownUntil = Date.now() + COOLDOWN_MS;
-  scope.postMessage({ type });
+let nextRequestId = 1;
+const authorizations = new Map<number, (allowed: boolean) => void>();
+const report = (type: RequestReport, signal?: AbortSignal): Promise<boolean> | void => {
+  if (type === 'bench') { cooldownUntil = Date.now() + COOLDOWN_MS; scope.postMessage({ type }); return; }
+  if (signal?.aborted) return Promise.resolve(false);
+  const requestId = nextRequestId++;
+  return new Promise<boolean>(resolve => {
+    const finish = (allowed: boolean) => { signal?.removeEventListener('abort', onAbort); authorizations.delete(requestId); resolve(allowed); };
+    const onAbort = () => finish(false);
+    authorizations.set(requestId, finish);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    scope.postMessage({ type: 'authorize', requestId });
+  });
 };
 const store = createFieldStore({ fetchRange: (key, signal) => fetchRange(key, signal, report), decode: decodeGrib2, blocked: () => Date.now() < cooldownUntil });
 const running = new Map<number, AbortController>();
@@ -41,6 +51,7 @@ async function sample(m: Extract<ForecastRequest, { type: 'sample' }>, signal: A
 }
 
 scope.onmessage = ({ data: m }) => {
+  if (m.type === 'authorization') { authorizations.get(m.requestId)?.(m.allowed); return; }
   if (m.type === 'cancel') { running.get(m.id)?.abort(); running.delete(m.id); return; }
   const controller = new AbortController();
   running.set(m.id, controller);

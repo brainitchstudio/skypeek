@@ -4,7 +4,7 @@ import { recordDiagnostic } from './diagnostics';
 // asks the planner what's worth fetching, charges the ledger, stores immutable
 // batches and rebuilds the snapshot from what's stored.
 
-import { bench, cooldownFor429, dispatch, recordFailure, recordSuccess, release, reserve, room, type Lane, type SourceId } from '@/api/budget';
+import { bench, cooldownFor429, dispatch, recordBudgetMetric, recordFailure, recordSuccess, release, reserve, room, type Lane, type SourceId } from '@/api/budget';
 import { getExtended, getPoint, savedPoint, type NwsPoint } from '@/api/weather';
 import { mapAlert, sortAlerts, type NwsAlertFeature } from '@/lib/alerts';
 import { buildForecast } from '@/lib/forecast';
@@ -95,6 +95,7 @@ async function guarded(plan: FetchPlan, lane: Lane, signalKey?: string): Promise
   const r = reserve(plan.source, plan.units, lane);
   if (!r) return { ok: false, denied: true };
   if (!dispatch(r)) { release(r); return { ok: false, denied: true }; }
+  if (plan.product === 'hourly' || plan.product === 'daily') recordBudgetMetric(plan.source, 'forecastUnits', plan.units);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), plan.timeoutMs);
   try {
@@ -181,6 +182,7 @@ async function runForecastJob(job: Job, req: WeatherRequest, pt: NwsPoint | null
     if (quarantined) { noteFailure(scope, k, { kind: 'schema', message: quarantined }, Date.now()); return; }
     const changed = storeBatch(scope, job.provider, job.product, plan, clean, out.at);
     noteSuccess(scope, k, changed, out.headers, out.at);
+    recordBudgetMetric(plan.source, 'acceptedForecast');
   } catch {
     const name = PROVIDER_NAMES[job.provider];
     noteFailure(scope, k, { kind: 'schema', message: `${name} sent data we couldn't read` }, Date.now());
@@ -475,7 +477,7 @@ async function archive(req: WeatherRequest, scope: string, geo: Scope, grid: Sco
   meta.lastActive = now;
 
   // New data, or a new hour opening new slots, is worth a write. Other ticks aren't.
-  const stamp = `${Math.floor(now / HOUR)}|${batches.map(b => b.fingerprint).sort().join('.')}`;
+  const stamp = `${FUSION_VERSION}|${Math.floor(now / HOUR)}|${batches.map(b => b.fingerprint).sort().join('.')}`;
   const fresh = stamp !== meta.lastCapture;
   if (fresh) {
     const rows = forecastRows(scope, batches, c);

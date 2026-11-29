@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blend, blendWind, chooseCurrent, fuseHigh, fuseHour, ineligible, pointAt } from './fusion';
+import { chooseCurrent, fuseHigh, fuseHour, ineligible, pointAt } from './fusion';
 import type { Batch, Fact, Point, Provider, Semantics } from './types';
 
 const NOW = Date.parse('2026-11-05T18:00:00Z');
@@ -25,27 +25,19 @@ function batch(provider: Provider, points: Point[], over: Partial<Batch> = {}): 
   };
 }
 
-describe('weights', () => {
-  it('reproduces the spec worked example', () => {
-    const b = blend([
-      { provider: 'nws', value: 8, r: .32 }, { provider: 'openweather', value: 10, r: .18 },
-      { provider: 'tomorrow', value: 9, r: .20 }, { provider: 'weatherapi', value: 11, r: .15 },
-    ])!;
-    expect(b.value).toBeCloseTo(9.188, 3);
-    expect(b.weights[0].weight).toBeCloseTo(.3765, 4);
-  });
-
-  it('renormalizes when a source lacks the horizon instead of inserting zero', () => {
+describe('selection', () => {
+  it('uses an available source when another lacks the horizon', () => {
     const out = fuseHour(T, [batch('nws', [pt({ tempC: 10 })]), batch('tomorrow', [pt({ start: T + 9 * HOUR, tempC: 0 })])], c);
     expect(out.tempC).toBe(10);
     expect(out.sources).toEqual([{ provider: 'nws', weight: 1 }]);
     expect(out.agreement).toBe('single');
   });
 
-  it('weights NWS at its prior when ages match, and equally outside NWS coverage', () => {
+  it('selects one source by geographic prior and freshness', () => {
     const rows = [batch('nws', [pt({ tempC: 10 })]), batch('tomorrow', [pt({ tempC: 20 })], { issuedAt: NOW })];
-    expect(fuseHour(T, rows, c).tempC).toBeCloseTo(13.33, 2);
-    expect(fuseHour(T, rows, { ...c, nwsCovers: false }).tempC).toBeCloseTo(15, 5);
+    expect(fuseHour(T, rows, c).tempC).toBe(10);
+    expect(fuseHour(T, rows, { ...c, nwsCovers: false }).tempC).toBe(10);
+    expect(fuseHour(T, [{ ...rows[0], issuedAt: NOW - 2 * HOUR }, rows[1]], { ...c, nwsCovers: false }).tempC).toBe(20);
   });
 
   it('returns unavailable rather than inventing a value', () => {
@@ -78,23 +70,9 @@ describe('eligibility', () => {
 });
 
 describe('wind', () => {
-  const w = (s: number, deg: number, provider: Provider = 'nws') => ({ provider, value: { s, deg }, r: 1 });
-
-  it('blends 359° and 1° to north', () => {
-    const out = blendWind([w(5, 359), w(5, 1, 'tomorrow')])!;
-    expect(out.deg).toBe(0);
-    expect(out.variable).toBe(false);
-  });
-
-  it('reports opposite directions as variable, keeping scalar speed rather than calm', () => {
-    const out = blendWind([w(8, 90), w(8, 270, 'tomorrow')])!;
-    expect(out).toEqual({ speedMs: 8, deg: null, variable: true });
-  });
-
-  it('keeps full speed when one source has no direction', () => {
-    const out = blendWind([w(4, 180), { provider: 'openweather', value: { s: 4, deg: null }, r: 1 }])!;
-    expect(out.speedMs).toBeCloseTo(4);
-    expect(out.deg).toBe(180);
+  it('keeps the selected source’s full speed and direction', () => {
+    const out = fuseHour(T, [batch('nws', [pt({ windMs: 5, windDeg: 359 })]), batch('tomorrow', [pt({ windMs: 8, windDeg: 90 })])], c);
+    expect(out.wind).toEqual({ speedMs: 5, deg: 359, variable: false });
   });
 
   it('interpolates direction the short way round, so a 3-hour source stays smooth', () => {
@@ -120,9 +98,9 @@ describe('precipitation probability', () => {
     expect(fuseHour(T, [batch('nws', [pt({ tempC: 5, pop: null })])], c).pop).toBeNull();
   });
 
-  it('blends the same event only, and never unions probabilities', () => {
+  it('selects a probability from one source for the same event', () => {
     const out = fuseHour(T, [batch('nws', [pt({ pop: .7 })]), batch('tomorrow', [pt({ pop: .6 })])], c);
-    expect(out.pop).toBeCloseTo((.4 * .7 + .2 * .6) / .6, 5);
+    expect(out.pop).toBe(.7);
   });
 
   it('keeps rain-only and 3-hour probabilities out of the 1-hour blend', () => {
@@ -151,20 +129,21 @@ describe('precipitation probability', () => {
 });
 
 describe('condition and physical checks', () => {
-  it('preserves near-freezing phase disagreement instead of picking a side', () => {
+  it('keeps the selected condition and flags phase disagreement', () => {
     const out = fuseHour(T, [batch('nws', [pt({ cond: 'rain', text: 'Rain' })]), batch('tomorrow', [pt({ cond: 'snow', text: 'snow' })])], c);
-    expect(out).toMatchObject({ cond: 'mixed', text: 'Wintry precipitation possible' });
+    expect(out).toMatchObject({ cond: 'rain', text: 'Rain' });
+    expect(out.flags).toContain('phase_disagreement');
   });
 
-  it('keeps minority thunder evidence and the heaviest source text', () => {
+  it('keeps the selected source text and condition', () => {
     const out = fuseHour(T, [batch('nws', [pt({ cond: 'rain', text: 'Rain Likely' })]), batch('tomorrow', [pt({ cond: 'thunder', text: 'thunderstorm' })])], c);
     expect(out.text).toBe('Rain Likely');
-    expect(out.thunderPossible).toBe(true);
+    expect(out.thunderPossible).toBe(false);
   });
 
-  it('retains an extreme minority forecast in the blend', () => {
+  it('reports source disagreement without averaging an extreme value', () => {
     const out = fuseHour(T, [batch('nws', [pt({ tempC: 10 })]), batch('tomorrow', [pt({ tempC: 30 })])], c);
-    expect(out.tempC).toBeGreaterThan(15);
+    expect(out.tempC).toBe(10);
     expect(out.agreement).toBe('low');
   });
 
@@ -178,12 +157,12 @@ describe('condition and physical checks', () => {
 });
 
 describe('daily highs', () => {
-  it('blends true daily products only', () => {
+  it('selects from true daily products only', () => {
     const d = (hiC: number) => [{ date: '2026-11-06', hiC, loC: 1, cond: 'clear' as const, text: '' }];
     const n = batch('nws', [], { product: 'daily', days: d(10) });
     const t = batch('tomorrow', [], { days: d(13), issuedAt: NOW });
     const ow = batch('openweather', [], { days: d(40) });
-    expect(fuseHigh('2026-11-06', [n, t, ow], c)?.hiC).toBeCloseTo(11, 5);
+    expect(fuseHigh('2026-11-06', [n, t, ow], c)?.hiC).toBe(10);
   });
 });
 

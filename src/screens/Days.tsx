@@ -3,8 +3,9 @@ import { ChevronDown } from 'lucide-react';
 import { Pending, StaleNote } from './shared';
 import { Icon } from '@/components/ui';
 import { dailyOutlook } from '@/lib/forecast';
-import { COLORS, temp } from '@/lib/format';
+import { clock, COLORS, temp } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
+import { weekendPlan } from '@/lib/weekendPlanner';
 import type { Day } from '@/lib/types';
 import type { Weather } from '@/lib/useWeather';
 
@@ -37,8 +38,10 @@ function useDayPanes(start: number) {
 
 export function DaysScreen({ weather }: { weather: Weather }) {
   const { s, set } = useSettings();
+  const [tab, setTab] = useState<'weekend' | 'ten-day'>('weekend');
   const f = weather.forecast;
   const days = f?.days ?? [];
+  const weekend = useMemo(() => f ? weekendPlan(f.days, f.hours, f.timeZone) : null, [f]);
   const sel = Math.min(s.day, Math.max(0, days.length - 1));
   const [expandedDay, setExpandedDay] = useState<number | null>(sel);
   const { p, pick } = useDayPanes(sel);
@@ -46,6 +49,19 @@ export function DaysScreen({ weather }: { weather: Weather }) {
     const v = days.flatMap(d => [d.hiF, d.loF]).filter((x): x is number => x != null);
     return v.length ? { mn: Math.min(...v), mx: Math.max(...v) } : { mn: 0, mx: 1 };
   }, [days]);
+  const switchTab = (next: 'weekend' | 'ten-day') => {
+    setTab(next);
+    document.getElementById(`${next}-tab`)?.focus();
+  };
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      switchTab(tab === 'weekend' ? 'ten-day' : 'weekend');
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      switchTab(e.key === 'Home' ? 'weekend' : 'ten-day');
+    }
+  };
   if (!f || !days.length) return <Pending weather={weather} />;
 
   const span = range.mx - range.mn || 1;
@@ -55,13 +71,27 @@ export function DaysScreen({ weather }: { weather: Weather }) {
   };
 
   return (
-    <div className="screen days">
+    <div className={`screen days look-ahead${tab === 'weekend' ? ' look-ahead-weekend' : ''}`}>
       <div className="days-head">
-        <h1 className="title">{days.length} Day</h1>
-        <div className="sub">{dailyOutlook(days, x => temp(x, s.units))}</div>
+        <h1 className="title">Look Ahead</h1>
+        <div className="sub">{tab === 'ten-day' ? dailyOutlook(days, x => temp(x, s.units)) : 'Make a plan for the next weekend.'}</div>
       </div>
       <StaleNote weather={weather} />
-      <div className="days-body">
+      <div className="look-ahead-tabs" role="tablist" aria-label="Look Ahead views">
+        <button type="button" role="tab" id="weekend-tab" aria-controls="weekend-panel" aria-selected={tab === 'weekend'} tabIndex={tab === 'weekend' ? 0 : -1} onKeyDown={onTabKey} onClick={() => setTab('weekend')}>Weekend planner</button>
+        <button type="button" role="tab" id="ten-day-tab" aria-controls="ten-day-panel" aria-selected={tab === 'ten-day'} tabIndex={tab === 'ten-day' ? 0 : -1} onKeyDown={onTabKey} onClick={() => setTab('ten-day')}>10 Day</button>
+      </div>
+      {tab === 'weekend' && <div id="weekend-panel" role="tabpanel" aria-labelledby="weekend-tab">{weekend ? <section className="weekend-plan" aria-label="Weekend planner">
+        <div className="weekend-intro"><span>WEEKEND PLANNER</span><strong>{weekend.bestDay ? `${new Date(`${weekend.bestDay}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} looks better` : 'A look at the weekend'}</strong><small>Based on forecast rain, wind, and temperature. Check alerts before outdoor plans.</small></div>
+        <div className="weekend-days">{weekend.days.map(d => <article key={d.date}>
+          <div><strong>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}</strong>{weekend.bestDay === d.date && <em>Best day</em>}</div>
+          <p>{temp(d.hiF, s.units)} high · {d.pop == null ? 'Rain chance unavailable' : `${d.pop}% precipitation chance`} · {d.windMph == null ? 'Wind unavailable' : `${d.windMph} mph wind`}</p>
+          <small>{d.source ? `Forecast: ${d.source}` : 'Forecast source unavailable'}</small>
+        </article>)}</div>
+        {!!weekend.windows.length && <p className="weekend-window">Best available 3-hour window: <strong>{clock(new Date(weekend.windows[0].start), f.timeZone)}–{clock(new Date(weekend.windows[0].end), f.timeZone)} {new Date(`${weekend.windows[0].date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}</strong></p>}
+        {!weekend.windows.length && weekend.hasHourly && <p className="weekend-window">No comfortable 3-hour outdoor window stands out in the available hourly forecast.</p>}
+      </section> : <div className="weekend-empty">The next weekend is outside the available forecast. Check the 10 Day view for the latest outlook.</div>}</div>}
+      {tab === 'ten-day' && <div id="ten-day-panel" role="tabpanel" aria-labelledby="ten-day-tab" className="days-body">
         <div className="day-list">
           {days.map((d, i) => (
             <div key={d.date} className={`day-card${i === expandedDay ? ' open' : ''}`}>
@@ -119,7 +149,7 @@ export function DaysScreen({ weather }: { weather: Weather }) {
             );
           })}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

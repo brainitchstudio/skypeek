@@ -1,4 +1,4 @@
-// Field-specific blending. Budget never touches this file: a source's trust
+// Field-specific source selection. Budget never touches this file: a source's trust
 // depends on its data, not on how much quota it has left. If nothing eligible
 // remains the answer is null, never a made-up value.
 
@@ -26,48 +26,21 @@ function rawWeight(b: Batch, halfLife: number, c: FuseContext): number {
   return prior(b.provider, c.nwsCovers) * fresh;
 }
 
-type Row<T> = { provider: Provider; value: T; r: number };
+type Row<T> = { provider: Provider; value: T; r: number; availableAt?: number; interpolated?: boolean };
 
-function normalize<T>(rows: Row<T>[]): (Row<T> & { w: number })[] {
-  const sum = rows.reduce((s, x) => s + x.r, 0);
-  return rows.map(x => ({ ...x, w: x.r / sum }));
-}
-
-/** Weighted mean, or null with no inputs. Returns the weights that were used. */
-export function blend(rows: Row<number>[]): { value: number; weights: Contribution[]; spread: number } | null {
+/** Selects one eligible source. Spread still describes disagreement between sources. */
+function select<T>(rows: Row<T>[], magnitude?: (value: T) => number): { value: T; weights: Contribution[]; spread: number; availableAt: number | null; interpolated: boolean } | null {
   if (!rows.length) return null;
-  const n = normalize(rows);
-  const vals = rows.map(x => x.value);
-  return {
-    value: n.reduce((s, x) => s + x.w * x.value, 0),
-    weights: n.map(x => ({ provider: x.provider, weight: x.w })),
-    spread: Math.max(...vals) - Math.min(...vals),
-  };
+  const best = rows.reduce((a, b) => b.r > a.r ? b : a);
+  const values = magnitude ? rows.map(r => magnitude(r.value)) : [];
+  return { value: best.value, weights: [{ provider: best.provider, weight: 1 }], spread: values.length ? Math.max(...values) - Math.min(...values) : 0, availableAt: best.availableAt ?? null, interpolated: best.interpolated ?? false };
 }
 
 export type WindResult = { speedMs: number; deg: number | null; variable: boolean };
 
-/** Blends in u/v components so 359° and 1° point north. Opposing winds report as variable, not calm. */
-export function blendWind(rows: Row<{ s: number; deg: number | null }>[]): WindResult | null {
-  if (!rows.length) return null;
-  const n = normalize(rows);
-  const scalar = n.reduce((a, x) => a + x.w * x.value.s, 0);
-  const dir = n.filter(x => x.value.deg != null && x.value.s > 0);
-  if (!dir.length) return { speedMs: scalar, deg: null, variable: false };
-  // Direction comes from the sources that gave one, reweighted among themselves.
-  const total = dir.reduce((a, x) => a + x.w, 0);
-  const rad = Math.PI / 180;
-  let u = 0, v = 0;
-  for (const x of dir) {
-    u += (-x.w / total) * x.value.s * Math.sin(x.value.deg! * rad);
-    v += (-x.w / total) * x.value.s * Math.cos(x.value.deg! * rad);
-  }
-  const mag = Math.hypot(u, v);
-  const dirScalar = dir.reduce((a, x) => a + (x.w / total) * x.value.s, 0);
-  if (dirScalar > 0 && mag / dirScalar < 0.5) return { speedMs: scalar, deg: null, variable: true };
-  const deg = Math.round((Math.atan2(-u, -v) / rad + 360) % 360) % 360;
-  // A sourceless direction can't shorten the vector, so a partial set keeps the scalar speed.
-  return { speedMs: dir.length === n.length ? mag : scalar, deg, variable: false };
+function selectWind(rows: Row<{ s: number; deg: number | null }>[]): WindResult | null {
+  const chosen = select(rows);
+  return chosen ? { speedMs: chosen.value.s, deg: chosen.value.deg, variable: false } : null;
 }
 
 /** The value at a time: exact, or interpolated for continuous fields within a declared gap. */
@@ -97,6 +70,8 @@ export type FusedHour = {
   cond: Cond; text: string; thunderPossible: boolean;
   sources: Contribution[]; agreement: Agreement; flags: string[];
   spreads: { pop: number; tempC: number; windMs: number };
+  selectedAt: { tempC: number | null; windMs: number | null; pop: number | null };
+  tempInterpolated: boolean;
 };
 
 const POP_EVENTS = (b: Batch) => b.semantics.pop;
@@ -115,12 +90,13 @@ export function fuseHour(t: number, batches: Batch[], c: FuseContext): FusedHour
     .filter((x): x is typeof x & { at: NonNullable<typeof x.at> } => !!x.at);
   const row = <T,>(pick: (p: Point, b: Batch) => T | null) => live.flatMap(x => {
     const value = pick(x.at.p, x.b);
-    return value == null ? [] : [{ provider: x.b.provider, value, r: x.r }];
+    return value == null ? [] : [{ provider: x.b.provider, value, r: x.r, availableAt: x.b.availableAt, interpolated: x.at.interpolated }];
   });
 
-  // Temperature and dew point share one source set, then dew point is held below temperature.
-  const temp = blend(row(p => p.tempC));
-  let dew = blend(row(p => (p.tempC == null ? null : p.dewC)));
+  // Each value comes from one source; do not create an intermediate forecast.
+  const temperatures = row(p => p.tempC);
+  const temp = select(temperatures, x => x);
+  let dew = select(row(p => (p.tempC == null ? null : p.dewC)), x => x);
   const flags: string[] = [];
   if (live.some(x => x.at.interpolated)) flags.push('interpolated');
   if (temp && dew && dew.value > temp.value) {
@@ -128,35 +104,36 @@ export function fuseHour(t: number, batches: Batch[], c: FuseContext): FusedHour
     else { dew = null; flags.push('dew_point_above_temperature'); }
   }
 
-  // Wind means blend only with wind means; a max-speed source is used only if nothing else exists.
+  // Prefer mean wind; use an unresolved speed only when no mean is available.
   const means = row((p, b) => (p.windMs != null && b.semantics.wind === 'mean' ? { s: p.windMs, deg: p.windDeg } : null));
   const windRows = means.length ? means : row(p => (p.windMs != null ? { s: p.windMs, deg: p.windDeg } : null));
-  const wind = blendWind(windRows);
+  const windChoice = select(windRows);
+  const wind = windChoice ? { speedMs: windChoice.value.s, deg: windChoice.value.deg, variable: false } : null;
   if (!means.length && windRows.length) flags.push('wind_support_unresolved');
 
-  // Probabilities blend only inside one event definition. A true one-hour chance
+  // Probabilities are selected only inside one event definition. A true one-hour chance
   // always wins; anything else is used only if nothing better exists, and is labeled.
   const popBatches = live.filter(x => x.at.p.pop != null).sort((x, y) => y.r - x.r);
   const oneHour = popBatches.some(x => POP_EVENTS(x.b) === 'any_precip_1h');
   const event = oneHour ? 'any_precip_1h' : popBatches[0] && POP_EVENTS(popBatches[0].b);
   const pops = popBatches.filter(x => POP_EVENTS(x.b) === event);
-  const pop = blend(pops.map(x => ({ provider: x.b.provider, value: x.at.p.pop!, r: x.r })));
+  const pop = select(pops.map(x => ({ provider: x.b.provider, value: x.at.p.pop!, r: x.r, availableAt: x.b.availableAt, interpolated: x.at.interpolated })), x => x);
   if (popBatches.length > pops.length) flags.push('pop_semantics_excluded');
   if (event && event !== 'any_precip_1h') flags.push(`pop_${event}`);
 
   // The condition comes whole from the heaviest source; only explicit evidence changes it.
   const top = [...live].sort((x, y) => y.r - x.r)[0];
   const conds = live.map(x => x.at.p.cond);
-  let cond: Cond = top?.at.p.cond ?? 'unknown', text = top?.at.p.text ?? '';
+  const cond: Cond = top?.at.p.cond ?? 'unknown', text = top?.at.p.text ?? '';
   const phases = new Set(conds.filter(x => x === 'rain' || FROZEN.includes(x)));
-  if (phases.size > 1 && conds.some(x => FROZEN.includes(x))) {
-    cond = 'mixed'; text = 'Wintry precipitation possible'; flags.push('phase_disagreement');
-  }
+  if (phases.size > 1 && conds.some(x => FROZEN.includes(x))) flags.push('phase_disagreement');
 
-  const sources = (temp?.weights ?? live.map(x => ({ provider: x.b.provider, weight: 1 / live.length })));
+  const sources = temp?.weights ?? (top ? [{ provider: top.b.provider, weight: 1 }] : []);
   return {
     tempC: temp?.value ?? null, dewC: dew?.value ?? null, wind, pop: pop?.value ?? null, popEvent: event ?? null, cond, text,
-    thunderPossible: conds.includes('thunder'), sources, agreement: agreementOf(temp?.weights.length ?? 0, temp?.spread ?? 0), flags,
+    thunderPossible: cond === 'thunder', sources, agreement: agreementOf(temperatures.length, temp?.spread ?? 0), flags,
+    selectedAt: { tempC: temp?.availableAt ?? null, windMs: windChoice?.availableAt ?? null, pop: pop?.availableAt ?? null },
+    tempInterpolated: temp?.interpolated ?? false,
     spreads: {
       pop: pop?.spread ?? 0, tempC: temp?.spread ?? 0,
       windMs: means.length > 1 ? Math.max(...means.map(x => x.value.s)) - Math.min(...means.map(x => x.value.s)) : 0,
@@ -164,7 +141,7 @@ export function fuseHour(t: number, batches: Batch[], c: FuseContext): FusedHour
   };
 }
 
-/** Blends daily highs only from true daily products. NWS day periods count; sampled hours don't. */
+/** Selects daily highs only from true daily products. NWS day periods count; sampled hours don't. */
 export function fuseHigh(date: string, batches: Batch[], c: FuseContext): { hiC: number; sources: Contribution[] } | null {
   const rows = batches
     .filter(b => !ineligible(b, c) && b.semantics.days)
@@ -172,7 +149,7 @@ export function fuseHigh(date: string, batches: Batch[], c: FuseContext): { hiC:
       const value = b.days.find(d => d.date === date)?.hiC;
       return value == null ? [] : [{ provider: b.provider, value, r: rawWeight(b, HALF_LIFE_MS.daily, c) }];
     });
-  const out = blend(rows);
+  const out = select(rows, x => x);
   return out && { hiC: out.value, sources: out.weights };
 }
 
@@ -187,7 +164,7 @@ export type Current = {
   cond: Cond; text: string; stationId?: string; distanceKm?: number; sources: Contribution[];
 };
 
-/** A good nearby observation wins outright; otherwise analyses blend and are labeled estimated. */
+/** A good nearby observation wins outright; otherwise select one fresh analysis. */
 export function chooseCurrent(obs: Fact | null, analyses: { provider: Provider; fact: Fact }[], c: FuseContext): Current | null {
   if (obs && observationOk(obs, c)) {
     return {
@@ -199,9 +176,9 @@ export function chooseCurrent(obs: Fact | null, analyses: { provider: Provider; 
   const rows = ok.map(a => ({
     a, r: prior(a.provider, c.nwsCovers) * Math.exp((-Math.LN2 * Math.max(0, c.now - a.fact.at)) / HALF_LIFE_MS.current),
   }));
-  const temp = blend(rows.map(x => ({ provider: x.a.provider, value: x.a.fact.tempC!, r: x.r })));
+  const temp = select(rows.map(x => ({ provider: x.a.provider, value: x.a.fact.tempC!, r: x.r })), x => x);
   if (!temp) return null;
-  const wind = blendWind(rows.flatMap(x => (x.a.fact.windMs == null ? [] : [{ provider: x.a.provider, value: { s: x.a.fact.windMs, deg: x.a.fact.windDeg }, r: x.r }])));
+  const wind = selectWind(rows.flatMap(x => (x.a.fact.windMs == null ? [] : [{ provider: x.a.provider, value: { s: x.a.fact.windMs, deg: x.a.fact.windDeg }, r: x.r }])));
   const top = [...rows].sort((x, y) => y.r - x.r)[0].a.fact;
   return {
     kind: 'analysis', at: top.at, tempC: temp.value, windMs: wind?.speedMs ?? null, windDeg: wind?.deg ?? null, windVariable: !!wind?.variable,

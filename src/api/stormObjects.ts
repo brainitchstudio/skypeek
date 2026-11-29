@@ -1,7 +1,7 @@
 // The radar mode's storm outlines, read through our own route because the feed sends no cross-origin header.
 
 import type { StormFeed } from '@/lib/probSevere';
-import { remaining, spend } from './budget';
+import { admit } from './budget';
 
 export const MAX_FEED_AGE_MS = 20 * 60_000; // past this the feed has stalled: don't push old outlines forward
 
@@ -16,8 +16,7 @@ export function validFeed(json: unknown, now: number): StormFeed {
 export const keepFeed = (feed: StormFeed | null, now: number) => (feed && now - feed.at <= MAX_FEED_AGE_MS ? feed : null);
 
 export async function getStormObjects(signal?: AbortSignal, now = Date.now()): Promise<StormFeed> {
-  if (remaining('probsevere') < 1) throw new Error('Storm outline budget reached');
-  spend('probsevere');
+  if (!admit('probsevere', 1, 'optional')) throw new Error('Storm outline budget reached');
   const r = await fetch('/api/storm-objects', { signal });
   if (!r.ok) throw new Error(`Storm outlines failed: ${r.status}`);
   return validFeed(await r.json(), now);

@@ -17,7 +17,7 @@ import { accuracyExport, accuracyReport, PROVIDER_NAMES, safeguardLog } from '@/
 
 const CREDITS: [string, string, string][] = [
   ['Forecasts and alerts', 'National Weather Service, NOAA', 'https://www.weather.gov'],
-  ['Forecast blending with your keys', '© OpenWeather, Tomorrow.io, WeatherAPI', 'https://openweathermap.org'],
+  ['Optional forecast sources', '© OpenWeather, Tomorrow.io, WeatherAPI', 'https://openweathermap.org'],
   ['Extended forecast and place search', 'Weather data by Open-Meteo, CC BY 4.0', 'https://open-meteo.com'],
   ['Map data', '© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'],
   ['Map tiles', 'OpenFreeMap, © OpenMapTiles', 'https://openfreemap.org'],
@@ -229,7 +229,7 @@ function Usage() {
   );
 }
 
-const sourceName = (x: ReportSource) => (x === 'blend' ? 'SkyPeek blend' : x === 'equal' ? 'Equal blend' : PROVIDER_NAMES[x]);
+const sourceName = (x: ReportSource) => (x === 'selected' ? 'SkyPeek selection' : x === 'blend' ? 'SkyPeek blend' : x === 'equal' ? 'Equal blend' : PROVIDER_NAMES[x]);
 
 /** Temperature error in the user's units; degrees of difference, so no 32 offset. */
 function errorText(s: Stat | undefined, units: Units) {
@@ -268,7 +268,7 @@ function AccuracyPanel({ place }: { place: Place }) {
   const verdict = r.noStation ? 'No suitable weather station within 9 miles of this place, so its forecasts can’t be scored.'
     : r.maturity === 'collecting' ? `Still collecting. ${r.independentDays} of ${COLLECTING_DAYS} days scored so far, so it’s too early to compare sources.`
     : !c ? 'Connect a second source to compare them.'
-    : `Over ${c.days} days with every source available, the blend was off by ${degrees(c.blendMae)} and the best single source, ${sourceName(c.best.source)}, by ${degrees(c.best.mae)}. The blend won ${c.blendWonDays} of ${c.days} days.${r.maturity === 'provisional' ? ' Early result.' : ''}`;
+    : `Over ${c.days} days with every source available, the selected forecast was off by ${degrees(c.blendMae)} and the best single source, ${sourceName(c.best.source)}, by ${degrees(c.best.mae)}. The selection won ${c.blendWonDays} of ${c.days} days.${r.maturity === 'provisional' ? ' Early result.' : ''}`;
 
   return (
     <div className="stack-sm">
@@ -286,7 +286,7 @@ function AccuracyPanel({ place }: { place: Place }) {
         </div>
       )}
       <div className="help">
-        Last {r.days} days. Of {cov.expected} hours since logging began, {cov.withForecast} had a saved forecast, {cov.withTruth} had a station reading and {cov.paired} could be scored{cov.pending ? `, with ${cov.pending} still waiting on readings` : ''}. Forecasts are only saved while SkyPeek is open and on screen. This doesn’t change the blend.
+        Last {r.days} days. Of {cov.expected} hours since logging began, {cov.withForecast} had a saved forecast, {cov.withTruth} had a station reading and {cov.paired} could be scored{cov.pending ? `, with ${cov.pending} still waiting on readings` : ''}. Forecasts are only saved while SkyPeek is open and on screen. This doesn’t change source selection.
       </div>
       <div><button type="button" className="link" disabled={saving} onClick={() => void save()}>Export data</button></div>
     </div>
@@ -354,7 +354,7 @@ function DataSource({ weather, place }: { weather: Weather; place: Place }) {
   return (
     <div className="split">
       <div className="side">
-        <p className="lead">Alerts come only from the National Weather Service. Forecasts start from NWS, with days 8–10 from Open-Meteo. Connected keys act as challengers: they’re checked now and then, more often when rain is close or sources disagree, and blended in where their data is comparable.</p>
+        <p className="lead">Alerts come only from the National Weather Service. Forecasts start from NWS, with days 8–10 from Open-Meteo. Connected keys act as challengers: they’re checked now and then, more often when rain is close or sources disagree. Each displayed forecast value comes from one eligible source.</p>
         <div className="group ruled">
           <Label>Last updated</Label>
           <div className="row-name">{weather.updatedAt ? weather.updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '–'}</div>

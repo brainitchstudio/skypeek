@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanText, levelOf, mapAlert, routeAlert, splitInstructions } from './alerts';
-import { dailyOutlook, hourlyOutlook, mapDays, mapHours, mergeExtended, parseWind, todaySummary, type NwsPeriod } from './forecast';
+import { dailyOutlook, hourlyOutlook, hourlySlots, mapDays, mapHours, mergeExtended, parseWind, todaySummary, type NwsPeriod } from './forecast';
 import { clock, iconFor, temp } from './format';
 import type { Day, Forecast, Hour } from './types';
 
@@ -96,9 +96,17 @@ describe('forecast', () => {
 
   it('writes outlooks from the data', () => {
     const lab = (s: string) => s;
-    expect(hourlyOutlook([hour('a', 0), hour('b', 80, 'storm'), hour('c', 70), hour('d', 0)], lab)).toBe('Storms likely b – d.');
-    expect(hourlyOutlook([hour('a', 0)], lab)).toBe('Dry for the next 24 hours.');
+    expect(hourlyOutlook([hour('a', 0), hour('b', 80, 'storm'), hour('c', 70), hour('d', 0)], lab)).toBe('Storms likely b – d. Some hours are unavailable.');
+    expect(hourlyOutlook([hour('a', 0)], lab)).toBe('No rain indicated in the available hourly forecast. Some hours are unavailable.');
     expect(dailyOutlook([], String)).toBe('Mostly dry.');
+  });
+
+  it('shows missing hours without inventing forecast values or claiming a dry stretch', () => {
+    const hours = [hour('2026-11-04T15:00:00Z', 0), hour('2026-11-04T17:00:00Z', 70, 'storm')];
+    expect(hourlySlots(hours).map(s => s.kind === 'missing' ? s.start : s.hour.start)).toEqual([
+      '2026-11-04T15:00:00Z', '2026-11-04T16:00:00.000Z', '2026-11-04T17:00:00Z',
+    ]);
+    expect(hourlyOutlook(hours, s => s)).toContain('Some hours are unavailable.');
   });
 });
 

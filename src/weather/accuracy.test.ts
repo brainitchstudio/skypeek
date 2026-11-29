@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildReport, forecastRows, toJsonl, truthRows, RAIN_EVENT, type ForecastRow, type Source, type TruthRow } from './accuracy';
 import { memoryStore } from './accuracyStore';
+import { FUSION_VERSION } from './config';
 import type { Batch, Point, Provider, Semantics } from './types';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -35,10 +36,10 @@ describe('capturing forecasts', () => {
     expect(rows.find(r => r.target === T && r.lead === 1)).toBeDefined();
   });
 
-  it('records each source and a blend, with no invented issue time', () => {
+  it('records each source and the selected forecast, with no invented issue time', () => {
     const at = rows.filter(r => r.target === T && r.lead === 1);
-    expect(at.map(r => r.source).sort()).toEqual(['blend', 'nws', 'tomorrow']);
-    expect(at.find(r => r.source === 'blend')).toMatchObject({ issuedAt: null });
+    expect(at.map(r => r.source).sort()).toEqual(['nws', 'selected', 'tomorrow']);
+    expect(at.find(r => r.source === 'selected')).toMatchObject({ issuedAt: null });
   });
 
   it('cannot improve a frozen slot with a later forecast', async () => {
@@ -54,13 +55,29 @@ describe('capturing forecasts', () => {
     const r = forecastRows(SCOPE, [batch('weatherapi', 10)], c()).find(x => x.source === 'weatherapi')!;
     expect(r.pop).toBeNull();
     expect(r.windMs).toBeNull();
-    const b = forecastRows(SCOPE, [batch('weatherapi', 10)], c()).find(x => x.source === 'blend')!;
+    const b = forecastRows(SCOPE, [batch('weatherapi', 10)], c()).find(x => x.source === 'selected')!;
     expect(b.pop).toBeNull();
   });
 
   it('saves nothing from data too old to be shown', () => {
     const stale = { ...batch('nws', 10), issuedAt: NOW - 20 * HOUR };
     expect(forecastRows(SCOPE, [stale], c())).toEqual([]);
+  });
+
+  it('uses each selected field source time at the cutoff', () => {
+    const cutoff = T - HOUR;
+    const now = cutoff - 60_000;
+    const early = batch('nws', 10, now);
+    early.points = early.points.map(p => ({ ...p, windMs: null, pop: null }));
+    const late = batch('tomorrow', 20, cutoff + 30_000);
+    const captured = forecastRows(SCOPE, [early, late], c(now));
+    const selected = captured.find(r => r.target === T && r.lead === 1 && r.source === 'selected')!;
+    expect(selected).toMatchObject({ tempC: 10, availableAt: now, windMs: 5, pop: .3 });
+    expect(selected.fieldAvailableAt).toEqual({ windMs: cutoff + 30_000, pop: cutoff + 30_000 });
+    const scored = buildReport([selected], [obs(T, 10, { windMs: 5, wet: true })], { now: T + 3 * HOUR, days: 30, trackingStart: now, fusionVersion: FUSION_VERSION });
+    expect(scored.temperature.selected['1-6h'].n).toBe(1);
+    expect(scored.wind.selected).toBeUndefined();
+    expect(scored.rain.selected).toBeUndefined();
   });
 });
 

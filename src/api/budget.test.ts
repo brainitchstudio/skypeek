@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  admit, bench, cooldownFor429, dispatch, envelope, recordFailure, recordSuccess, release, reloadBudget, remaining, reserve,
+  admit, bench, cooldownFor429, dispatch, envelope, recordBudgetMetric, recordFailure, recordSuccess, release, reloadBudget, remaining, reserve,
   resetBudget, retryDelayMs, SOURCES, spend, usage,
 } from './budget';
 
@@ -18,6 +18,16 @@ beforeEach(() => {
 });
 
 describe('counting', () => {
+  it('retains browser health counts across reloads and expires them with the source day window', () => {
+    recordBudgetMetric('tomorrow', 'cacheHit', 2, NOW);
+    recordBudgetMetric('tomorrow', 'forecastUnits', 3, NOW);
+    recordBudgetMetric('tomorrow', 'acceptedForecast', 1, NOW);
+    bench('tomorrow', 60_000, NOW);
+    expect(admit('tomorrow', 1, 'optional', NOW)).toBe(false);
+    reloadBudget();
+    expect(usage(NOW).find(u => u.id === 'tomorrow')).toMatchObject({ dayCacheHits: 2, forecastUnits: 3, acceptedForecasts: 1, dayDenied: 1 });
+    expect(usage(NOW + 25 * HOUR).find(u => u.id === 'tomorrow')).toMatchObject({ dayCacheHits: 0, forecastUnits: 0, acceptedForecasts: 0, dayDenied: 0 });
+  });
   it('counts calls against the tighter limit', () => {
     spend('tomorrow', 5, NOW);
     expect(remaining('tomorrow', NOW)).toBe(SOURCES.tomorrow.perHour - 5);

@@ -17,7 +17,7 @@ type TourStep = { screen: Screen; title: string; description: string; icon: Luci
 export const TOUR_STEPS: TourStep[] = [
   { screen: 'today', title: 'Your weather at a glance', description: 'See current conditions, the day’s range, and what is coming next for your chosen place.', icon: Sun, preview: 'today', previewAlt: 'Today screen showing current conditions and the next hours for Brooklyn, New York' },
   { screen: 'hourly', title: 'Follow the next hours', description: 'Move through temperature, precipitation chances, and wind as the day changes.', icon: ChartNoAxesColumn, preview: 'hourly', previewAlt: 'Hourly screen showing an hour-by-hour forecast' },
-  { screen: 'days', title: 'Plan farther ahead', description: 'Compare the next ten days and open a day for a closer look.', icon: CalendarDays, preview: 'days', previewAlt: '10 Day screen comparing daily temperatures and rain chances' },
+  { screen: 'days', title: 'Plan farther ahead', description: 'Use Look Ahead to plan the weekend or compare the next ten days.', icon: CalendarDays, preview: 'days', previewAlt: 'Look Ahead forecast comparing daily temperatures and rain chances' },
   { screen: 'radar', title: 'Explore the radar', description: 'Watch recent rain, switch map layers, and use SpotCheck to inspect a place or storm.', icon: Radar, preview: 'radar', previewAlt: 'Radar screen showing the map, timeline, and map layer controls' },
   { screen: 'alerts', title: 'Know when weather matters', description: 'Read official warnings and advisories that affect your area.', icon: TriangleAlert, preview: 'alerts', previewAlt: 'Alerts screen showing the no active alerts state for Brooklyn, New York' },
 ];

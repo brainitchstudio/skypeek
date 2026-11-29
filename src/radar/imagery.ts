@@ -1,5 +1,5 @@
 import { noaaFetch } from './noaaTransport';
-import { bench, spend } from '@/api/budget';
+import { admit, bench, RateLimitError } from '@/api/budget';
 
 export const IMAGERY_SCHEME = 'radar-image';
 export type ImagerySource = 'rainviewer' | 'openweather' | 'tomorrow' | 'noaa';
@@ -23,7 +23,7 @@ export async function loadImageryTile(params: { url: string }, abort: AbortContr
   let response: Response;
   if (source === 'noaa') response = await noaaFetch(url, abort.signal);
   else {
-    spend(source);
+    if (!admit(source, 1, 'optional')) throw new RateLimitError(source);
     response = await fetch(url, { signal: abort.signal });
     if (response.status === 429) bench(source);
     if (!response.ok) throw new Error(`Radar image failed: ${response.status}`);

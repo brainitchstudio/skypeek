@@ -58,6 +58,7 @@ export function envelope(quota: number) {
 }
 
 type Held = { id: string; units: number; exp: number };
+export type BudgetMetric = 'denied' | 'rateLimited' | 'cacheHit' | 'forecastUnits' | 'acceptedForecast';
 type Entry = {
   log: [number, number][]; // [minute index, units]
   held: Held[];
@@ -65,6 +66,7 @@ type Entry = {
   shrink: number; // internal limit multiplier after repeated 429s
   last429: number;
   hits: number; // consecutive 429s
+  metrics?: Partial<Record<BudgetMetric, [number, number][]>>;
 };
 type Ledger = { sources: Partial<Record<SourceId, Entry>>; closedUntil?: number };
 
@@ -117,6 +119,7 @@ function entry(l: Ledger, id: SourceId, now: number): Entry {
   const floor = Math.floor((now - DAY) / MINUTE) - 1;
   e.log = e.log.filter(([m]) => m >= floor);
   e.held = e.held.filter(h => h.exp > now);
+  if (e.metrics) for (const metric of Object.keys(e.metrics) as BudgetMetric[]) e.metrics[metric] = e.metrics[metric]?.filter(([m]) => m >= floor);
   if (e.shrink < 1 && now - e.last429 > HOUR) { e.shrink = 1; e.hits = 0; }
   l.sources[id] = e;
   return e;
@@ -181,9 +184,12 @@ export function recordSuccess(id: SourceId) {
 /** Holds capacity for a bounded fetch. Null means don't send it. */
 export function reserve(id: SourceId, units: number, lane: Lane, now = Date.now()): Reservation | null {
   const l = read(now);
-  if (!SOURCES[id].free && (l.closedUntil ?? 0) > now) return null;
   const e = entry(l, id, now);
-  if (e.benchedUntil > now || !fits(id, e, units, lane, now) || !breakerAllows(id, now)) return null;
+  if ((!SOURCES[id].free && (l.closedUntil ?? 0) > now) || e.benchedUntil > now || !fits(id, e, units, lane, now) || !breakerAllows(id, now)) {
+    countMetric(e, 'denied', 1, now);
+    write(l);
+    return null;
+  }
   const r = { id: `${now.toString(36)}-${++seq}`, source: id, units, lane };
   e.held.push({ id: r.id, units, exp: now + RESERVATION_MS });
   write(l);
@@ -200,7 +206,7 @@ export function dispatch(r: Reservation, now = Date.now()): boolean {
   const e = entry(l, r.source, now);
   const ok = e.benchedUntil <= now && fits(r.source, e, r.units, r.lane, now, r.id);
   e.held = e.held.filter(h => h.id !== r.id);
-  if (ok) charge(e, r.units, now);
+  if (ok) charge(e, r.units, now); else countMetric(e, 'denied', 1, now);
   write(l);
   return ok;
 }
@@ -224,6 +230,19 @@ export function release(r: Reservation, now = Date.now()) {
 function charge(e: Entry, units: number, now: number) {
   const m = Math.floor(now / MINUTE), last = e.log.at(-1);
   if (last?.[0] === m) last[1] += units; else e.log.push([m, units]);
+}
+
+function countMetric(e: Entry, metric: BudgetMetric, units: number, now: number) {
+  const log = (e.metrics ??= {})[metric] ??= [];
+  const m = Math.floor(now / MINUTE), last = log.at(-1);
+  if (last?.[0] === m) last[1] += units; else log.push([m, units]);
+}
+
+/** Browser-local operational counts; forecast units cover dispatched forecast jobs only. */
+export function recordBudgetMetric(id: SourceId, metric: BudgetMetric, units = 1, now = Date.now()) {
+  const l = read(now);
+  countMetric(entry(l, id, now), metric, units, now);
+  write(l);
 }
 
 /** Counts a call that didn't go through admission. */
@@ -260,6 +279,7 @@ export function cooldownFor429(id: SourceId, retryAfter: string | null, now = Da
   if (e.hits > 0) e.shrink = Math.max(0.5, e.shrink * 0.8);
   e.hits += 1;
   e.last429 = now;
+  countMetric(e, 'rateLimited', 1, now);
   e.benchedUntil = Math.max(e.benchedUntil, now + delay);
   write(l);
 }
@@ -285,9 +305,12 @@ export function usage(now = Date.now()) {
   const l = read(now);
   return (Object.keys(SOURCES) as SourceId[]).map(id => {
     const e = entry(l, id, now), [hour, day] = windows(id).slice(-2);
+    const metric = (name: BudgetMetric) => spent({ ...e, log: e.metrics?.[name] ?? [] }, day, now);
     return {
       id, ...SOURCES[id], hourUsed: spent(e, hour, now), dayUsed: spent(e, day, now), shrink: e.shrink,
       benchedUntil: e.benchedUntil > now ? e.benchedUntil : 0,
+      dayDenied: metric('denied'), day429: metric('rateLimited'), dayCacheHits: metric('cacheHit'),
+      forecastUnits: metric('forecastUnits'), acceptedForecasts: metric('acceptedForecast'),
     };
   });
 }

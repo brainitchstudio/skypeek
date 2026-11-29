@@ -1,6 +1,6 @@
 import { hourSources, Pending, StaleNote } from './shared';
 import { Icon } from '@/components/ui';
-import { hourlyOutlook } from '@/lib/forecast';
+import { hourlyOutlook, hourlySlots } from '@/lib/forecast';
 import { clock, dateKey, temp, weekdayShort } from '@/lib/format';
 import { Fragment, useEffect, useRef } from 'react';
 import { useSettings } from '@/lib/settings';
@@ -17,7 +17,8 @@ export function HourlyScreen({ weather, selected, onSelect }: { weather: Weather
   }, [selected, f]);
   if (!f || !f.hours.length) return <Pending weather={weather} />;
   const hours = f.hours.slice(0, 31);
-  const sel = selected ?? 0;
+  const slots = hourlySlots(hours, 62);
+  const sel = Math.min(selected ?? 0, hours.length - 1);
   const label = (iso: string) => clock(new Date(iso), f.timeZone);
 
   return (
@@ -28,13 +29,22 @@ export function HourlyScreen({ weather, selected, onSelect }: { weather: Weather
         <StaleNote weather={weather} />
       </div>
       <div className="hour-strip">
-        {hours.map((h, i) => {
-          const d = new Date(h.start);
-          const newDay = i > 0 && dateKey(d, f.timeZone) !== dateKey(new Date(hours[i - 1].start), f.timeZone);
-          const dayName = i === 0 ? 'Today' : weekdayShort(d, f.timeZone);
+        {slots.map((slot, slotIndex) => {
+          const start = slot.kind === 'forecast' ? slot.hour.start : slot.start;
+          const d = new Date(start);
+          const previous = slots[slotIndex - 1];
+          const previousStart = previous?.kind === 'forecast' ? previous.hour.start : previous?.start;
+          const newDay = !!previousStart && dateKey(d, f.timeZone) !== dateKey(new Date(previousStart), f.timeZone);
+          const dayName = slotIndex === 0 ? 'Today' : weekdayShort(d, f.timeZone);
+          const h = slot.kind === 'forecast' ? slot.hour : null;
+          const i = h ? hours.indexOf(h) : -1;
           return (
-            <Fragment key={h.start}>
-            {(i === 0 || newDay) && <div className="hour-day-heading">{dayName}</div>}
+            <Fragment key={start}>
+            {(slotIndex === 0 || newDay) && <div className="hour-day-heading">{dayName}</div>}
+            {!h ? <div className={`hour hour-missing${newDay ? ' new-day' : ''}`} aria-label={`${dayName} ${label(start)}, forecast unavailable`}>
+              <div className="day">{newDay ? dayName : ''}</div><div className="time">{label(start)}</div>
+              <div className="missing-message">Forecast unavailable</div>
+            </div> :
             <button type="button" ref={i === sel ? selectedHourRef : undefined} onClick={() => onSelect(i)} aria-pressed={i === sel}
               aria-label={`${dayName} ${i === 0 ? 'now' : label(h.start)}, ${temp(h.tempF, s.units)}, ${h.condition}, rain chance ${h.pop == null ? 'unavailable' : `${h.pop}%`}, wind ${h.windMph == null ? 'unavailable' : `${h.windMph} miles per hour`}${i === sel ? `. ${hourSources(h)}` : ''}`}
               className={`hour${i === sel ? ' sel' : ''}${newDay ? ' new-day' : ''}${i === 0 ? ' now' : ''}`}>
@@ -50,7 +60,7 @@ export function HourlyScreen({ weather, selected, onSelect }: { weather: Weather
               <div className="hour-mobile-detail" aria-hidden={i !== sel}>
                 <div className="hour-mobile-detail-inner"><strong>{h.condition}</strong><span>{hourSources(h)}</span></div>
               </div>
-            </button>
+            </button>}
             </Fragment>
           );
         })}

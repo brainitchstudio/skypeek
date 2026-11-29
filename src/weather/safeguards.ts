@@ -170,42 +170,42 @@ export function audit(batches: Batch[], c: FuseContext, nameOf: (p: Provider) =>
   const count = (k: string) => flags.get(k) ?? 0;
   const add = (d: Draft) => out.push(d);
   if (count('pop_semantics_excluded')) add({
-    rule: 'rain_chance_mismatch', source: 'blend', field: 'rain chance',
+    rule: 'rain_chance_mismatch', source: 'selection', field: 'rain chance',
     why: `For ${hrs(count('pop_semantics_excluded'))}, some sources gave a rain chance with a different meaning, such as rain only or a 3-hour window.`,
     action: 'Used only the matching one-hour chances and left the others out.', outcome: 'fallback',
   });
   for (const [k, label] of [['pop_rain_only_1h', 'rain only, so snow isn’t counted'], ['pop_any_precip_3h', 'for a 3-hour window']] as const) {
     if (count(k)) add({
-      rule: 'rain_chance_labeled', source: 'blend', field: 'rain chance',
+      rule: 'rain_chance_labeled', source: 'selection', field: 'rain chance',
       why: `For ${hrs(count(k))}, the only rain chance available was ${label}.`,
       action: 'Showed it with a label instead of presenting it as a normal hourly chance.', outcome: 'labeled',
     });
   }
   if (count('wind_support_unresolved')) add({
-    rule: 'wind_unresolved', source: 'blend', field: 'wind speed',
-    why: `For ${hrs(count('wind_support_unresolved'))}, the only wind data may be a maximum, not an average.`, action: 'Showed that one source without blending it.', outcome: 'kept_all',
+    rule: 'wind_unresolved', source: 'selection', field: 'wind speed',
+    why: `For ${hrs(count('wind_support_unresolved'))}, the only wind data may be a maximum, not an average.`, action: 'Showed that one source with its meaning labeled.', outcome: 'kept_all',
   });
   if (count('dew_point_above_temperature')) add({
-    rule: 'dew_point_conflict', source: 'blend', field: 'dew point',
-    why: `For ${hrs(count('dew_point_above_temperature'))}, the blended dew point came out above the temperature, which can’t happen.`, action: 'Removed the dew point for those hours.', outcome: 'blank',
+    rule: 'dew_point_conflict', source: 'selection', field: 'dew point',
+    why: `For ${hrs(count('dew_point_above_temperature'))}, the selected dew point was above the selected temperature, which can’t happen.`, action: 'Removed the dew point for those hours.', outcome: 'blank',
   });
   if (count('phase_disagreement')) add({
-    rule: 'phase_disagreement', source: 'blend',
-    why: `For ${hrs(count('phase_disagreement'))}, sources disagreed on rain versus snow or ice.`, action: 'Showed “Wintry precipitation possible” instead of picking a side.', outcome: 'labeled',
+    rule: 'phase_disagreement', source: 'selection',
+    why: `For ${hrs(count('phase_disagreement'))}, sources disagreed on rain versus snow or ice.`, action: 'Kept the selected source’s condition and recorded the disagreement.', outcome: 'labeled',
   });
   if (spreadHours) add({
-    rule: 'source_disagreement', source: 'blend', field: 'temperature', sample: `${+worst.toFixed(1)}°C`,
+    rule: 'source_disagreement', source: 'selection', field: 'temperature', sample: `${+worst.toFixed(1)}°C`,
     why: `For ${hrs(spreadHours)}, sources disagreed on temperature by more than 3°C, up to ${+worst.toFixed(1)}°C.`,
-    action: 'Kept every source, since a real front can look like this, and marked the event for faster refreshes.', outcome: 'kept_all',
+    action: 'Displayed one eligible source, retained the others for review, and marked the event for faster refreshes.', outcome: 'kept_all',
   });
-  if (blankWind) add({ rule: 'blank_value', source: 'blend', field: 'wind speed', why: `No usable wind value for ${hrs(blankWind)}.`, action: 'Left wind blank instead of showing 0 mph.', outcome: 'blank' });
-  if (blankPop) add({ rule: 'blank_value', source: 'blend', field: 'rain chance', why: `No usable rain chance for ${hrs(blankPop)}.`, action: 'Left it blank instead of showing 0%.', outcome: 'blank' });
+  if (blankWind) add({ rule: 'blank_value', source: 'selection', field: 'wind speed', why: `No usable wind value for ${hrs(blankWind)}.`, action: 'Left wind blank instead of showing 0 mph.', outcome: 'blank' });
+  if (blankPop) add({ rule: 'blank_value', source: 'selection', field: 'rain chance', why: `No usable rain chance for ${hrs(blankPop)}.`, action: 'Left it blank instead of showing 0%.', outcome: 'blank' });
   if (o.staleSince) add({
-    rule: 'stale_forecast', source: 'blend', why: `The forecast couldn’t be refreshed. The newest copy is from ${new Date(o.staleSince).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`,
+    rule: 'stale_forecast', source: 'selection', why: `The forecast couldn’t be refreshed. The newest copy is from ${new Date(o.staleSince).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`,
     action: 'Kept showing it with a warning on screen, until it passes its age limit.', outcome: 'warned',
   });
   if (o.alertsStale) add({ rule: 'alert_feed_stale', source: 'nws', why: 'Alerts haven’t been checked in over 3 minutes.', action: 'Kept the last known alerts and showed a warning.', outcome: 'warned' });
-  if (!o.forecastShown) add({ rule: 'nothing_to_show', source: 'blend', why: 'No source had a usable forecast for this place.', action: 'Showed a message instead of inventing numbers.', outcome: 'blank' });
+  if (!o.forecastShown) add({ rule: 'nothing_to_show', source: 'selection', why: 'No source had a usable forecast for this place.', action: 'Showed a message instead of inventing numbers.', outcome: 'blank' });
   return out;
 }
 

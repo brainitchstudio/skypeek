@@ -11,11 +11,13 @@ export type ForecastRequest =
   | { id: number; type: 'tile'; key: FieldKey; z: number; x: number; y: number; size: number; canFetch: boolean }
   | { id: number; type: 'sample'; key: FieldKey; lat: number; lon: number; canFetch: boolean }
   | { id: number; type: 'prefetch'; key: FieldKey; canFetch: boolean }
+  | { type: 'authorization'; requestId: number; allowed: boolean }
   | { id: number; type: 'cancel' };
 export type ForecastReply =
   | { id: number; data: ArrayBuffer }
   | { id: number; sample: number | null }
   | { id: number; error: string; code?: GribErrorCode }
+  | { type: 'authorize'; requestId: number }
   | { type: RequestReport };
 
 const FIELDS_HELD = 12;
@@ -115,11 +117,13 @@ export function createFieldStore({ fetchRange: download, decode, max = FIELDS_HE
 }
 
 /** One field's bytes. A server that ignores the range is refused unread: the whole file is 220 MB. */
-export async function fetchRange(key: FieldKey, signal: AbortSignal, report: (kind: RequestReport) => void): Promise<Uint8Array> {
+export async function fetchRange(key: FieldKey, signal: AbortSignal, report: (kind: RequestReport, signal?: AbortSignal) => boolean | void | Promise<boolean | void>): Promise<Uint8Array> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(new DOMException('Timed out', 'TimeoutError')), DOWNLOAD_TIMEOUT_MS);
   try {
-    report('charge');
+    signal.throwIfAborted();
+    if (await report('charge', signal) === false) throw noNetwork();
+    signal.throwIfAborted();
     const r = await fetch(key.url, { headers: { Range: `bytes=${key.start}-${key.end}` }, signal: AbortSignal.any([signal, timeout.signal]) });
     if (r.status === 429 || r.status >= 500) {
       report('bench');

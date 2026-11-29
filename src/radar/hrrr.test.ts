@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forecastTileUrl, getForecastFrames, parseIdx, runUrl } from './hrrr';
-import { bench, remaining, spend } from '@/api/budget';
+import { admit, bench, remaining } from '@/api/budget';
 
-vi.mock('@/api/budget', () => ({ spend: vi.fn(), bench: vi.fn(), remaining: vi.fn(() => 100) }));
+vi.mock('@/api/budget', () => ({ admit: vi.fn(() => true), bench: vi.fn(), remaining: vi.fn(() => 100) }));
 
 const IDX_F02 = readFileSync(fileURLToPath(new URL('./__fixtures__/hrrr-f02.idx', import.meta.url)), 'utf8');
 const RUN = Date.UTC(2026, 10, 5, 19);
@@ -86,7 +86,7 @@ describe('getForecastFrames', () => {
   let day = 1;
   let now: number, run: number, scan: number;
   beforeEach(() => {
-    vi.mocked(spend).mockClear(); vi.mocked(bench).mockClear(); vi.mocked(remaining).mockReturnValue(100);
+    vi.mocked(admit).mockClear(); vi.mocked(bench).mockClear(); vi.mocked(remaining).mockReturnValue(100);
     day += 1;
     now = Date.UTC(2026, 0, day, 12, 50);
     run = Date.UTC(2026, 0, day, 11);
@@ -150,10 +150,10 @@ describe('getForecastFrames', () => {
     expect(calls.length).toBe(count * 2);
   });
 
-  it('charges each request', async () => {
+  it('admits each request before fetching', async () => {
     const calls = serve({});
     await getForecastFrames(scan, 2, now);
-    expect(vi.mocked(spend).mock.calls).toEqual(calls.map(() => ['hrrr']));
+    expect(vi.mocked(admit).mock.calls).toEqual(calls.map(() => ['hrrr', 1, 'optional']));
   });
 
   it('pauses for a minute on a rate limit, and reports failure', async () => {

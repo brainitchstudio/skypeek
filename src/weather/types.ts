@@ -32,7 +32,7 @@ export type Fact = {
   stationId?: string; distanceKm?: number; elevationDiffM?: number; qualityFlags: string[];
 };
 
-/** Declared meaning of a batch's fields, so incompatible values can't blend. */
+/** Declared meaning of a batch's fields, so incompatible values cannot be substituted. */
 export type Semantics = {
   pop: 'any_precip_1h' | 'any_precip_3h' | 'rain_only_1h' | null;
   wind: 'mean' | 'unresolved' | null;

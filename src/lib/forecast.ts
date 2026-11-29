@@ -42,6 +42,28 @@ export function mapHours(periods: NwsPeriod[], now = new Date()): Hour[] {
     }));
 }
 
+export type HourlySlot = { kind: 'forecast'; hour: Hour } | { kind: 'missing'; start: string };
+
+/** Display absent hours explicitly without adding invented weather values. */
+export function hourlySlots(hours: Hour[], maxSlots = 31): HourlySlot[] {
+  const sorted = [...hours].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const slots: HourlySlot[] = [];
+  for (const hour of sorted) {
+    const previous = slots.at(-1);
+    const previousAt = previous ? Date.parse(previous.kind === 'forecast' ? previous.hour.start : previous.start) : null;
+    const at = Date.parse(hour.start);
+    if (!Number.isFinite(at) || (previousAt != null && at <= previousAt)) continue;
+    if (previousAt != null) {
+      for (let missing = previousAt + 3_600_000; missing < at && slots.length < maxSlots; missing += 3_600_000) {
+        slots.push({ kind: 'missing', start: new Date(missing).toISOString() });
+      }
+    }
+    if (slots.length >= maxSlots) break;
+    slots.push({ kind: 'forecast', hour });
+  }
+  return slots;
+}
+
 const atNoon = (date: string) => new Date(`${date}T12:00:00Z`);
 
 function labelDay(date: string, isToday: boolean) {
@@ -114,16 +136,21 @@ const wetWord = (icon: IconKind) => (icon === 'storm' ? 'Storms' : icon === 'sno
 /** One-line outlook for the Hourly header, e.g. "Rain likely 6 – 10 PM." */
 export function hourlyOutlook(hours: Hour[], label: (iso: string) => string): string {
   const next = hours.slice(0, 24);
+  const knownSpan = next.length > 1 ? Date.parse(next.at(-1)!.start) - Date.parse(next[0].start) : 0;
+  const incomplete = next.length < 24 || (Number.isFinite(knownSpan) && knownSpan > 23 * 3_600_000)
+    || next.some((h, i) => h.pop == null || (i > 0 && Date.parse(h.start) - Date.parse(next[i - 1].start) > 3_600_000));
+  const caveat = incomplete ? ' Some hours are unavailable.' : '';
   const first = next.findIndex(h => atLeast(h.pop, 50));
   if (first < 0) {
     const peak = Math.max(0, ...next.map(h => h.pop ?? 0));
-    return peak >= 20 ? `Slight chance of rain, up to ${peak}%.` : 'Dry for the next 24 hours.';
+    return peak >= 20 ? `Slight chance of rain, up to ${peak}%.${caveat}` : incomplete ? 'No rain indicated in the available hourly forecast. Some hours are unavailable.' : 'Dry for the next 24 hours.';
   }
   let last = first;
-  while (last + 1 < next.length && atLeast(next[last + 1].pop, 50)) last++;
+  while (last + 1 < next.length && atLeast(next[last + 1].pop, 50) && !(Date.parse(next[last + 1].start) - Date.parse(next[last].start) > 3_600_000)) last++;
   const word = wetWord(next[first].icon);
-  const end = hours[last + 1];
-  return `${word} likely ${label(next[first].start)}${end ? ' – ' + label(end.start) : ''}.`;
+  const end = next[last + 1];
+  const contiguousEnd = end && !(Date.parse(end.start) - Date.parse(next[last].start) > 3_600_000);
+  return `${word} likely ${label(next[first].start)}${contiguousEnd ? ' – ' + label(end.start) : ''}.${caveat}`;
 }
 
 /** One-line outlook for the 10 Day header. */

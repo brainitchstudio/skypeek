@@ -1,7 +1,7 @@
 // Finds HRRR forecast steps. One timeline always comes from one model run, and
 // a newer run is only used once every file the selected range needs is published.
 
-import { bench, remaining, spend } from '@/api/budget';
+import { admit, bench, remaining } from '@/api/budget';
 import type { RadarFrame } from '@/api/weather';
 
 export const FORECAST_SCHEME = 'hrrr-forecast';
@@ -47,7 +47,7 @@ async function readIdx(url: string, signal?: AbortSignal): Promise<string | null
   const hit = published.get(url);
   if (hit !== undefined) return hit;
   signal?.throwIfAborted();
-  spend('hrrr');
+  if (!admit('hrrr', 1, 'optional')) return null;
   const timeout = AbortSignal.timeout(IDX_TIMEOUT_MS);
   const r = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
   if (r.status === 404 || r.status === 403) return null;

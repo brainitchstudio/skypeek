@@ -14,7 +14,7 @@ For GitHub deployment to a Hostinger subdomain, see [Hostinger deployment](docs/
 ## Data
 
 - Forecasts, hourly data, current observations and alerts: National Weather Service (no key)
-- Forecast blending: OpenWeather, Tomorrow.io and WeatherAPI, with a verified key
+- Optional forecast sources: OpenWeather, Tomorrow.io and WeatherAPI, with a verified key
 - Days 8–10 and place search: Open-Meteo (no key)
 - Radar: RainViewer (no key), or OpenWeather or Tomorrow.io with a verified key
 - Forecast radar: NOAA HRRR GRIB2 files, read directly in the browser (no key)
@@ -32,11 +32,13 @@ Radar imagery preserves provider colors, transparency, and precipitation types t
 
 - `planner.ts` picks what's worth fetching: NWS as the baseline, one primary, and connected keys as slower challengers that speed up when rain is near or sources disagree.
 - `src/api/budget.ts` has the final say. Each fetch reserves capacity first. 10% of each limit is headroom, 15% of the rest is kept for urgent work, and failed attempts stay charged. Limits are set in `SOURCES`.
-- `adapters.ts` turns each provider's response into canonical units, with its meaning declared, so a rain-only chance can't blend with an any-precipitation chance.
-- `fusion.ts` blends comparable fields. Budget never affects trust. `config.ts` holds the starting weights, which are assumptions, not measured accuracy.
+- `adapters.ts` turns each provider's response into canonical units, with its meaning declared, so a rain-only chance cannot substitute for an any-precipitation chance.
+- `fusion.ts` selects one eligible source per field using coverage, freshness, and field semantics. It retains source disagreement as context. Budget never affects trust. `config.ts` holds starting source priorities, which are assumptions, not measured accuracy.
 - `alertState.ts` tracks official alerts on their own budget. A failed poll never clears a warning.
 
-`accuracy.ts` logs how each source did, and the results appear under Settings > Data source. It saves what each source and the blend said 1 to 48 hours ahead, then compares that with nearby NWS station readings. Records stay in this browser's IndexedDB. Forecasts are only saved while the app is open and on screen, and the log doesn't change the blend weights. Rain is scored against a proxy: precipitation reported by the station during the hour.
+`accuracy.ts` logs how each source and the displayed selection did, and the results appear under Settings > Data source. It saves forecasts 1 to 48 hours ahead, then compares them with nearby NWS station readings. Records stay in this browser's IndexedDB. Forecasts are only saved while the app is open and on screen, and the log does not automatically change source selection. Rain is scored against a proxy: precipitation reported by the station during the hour. Export `/lab` records and use `npm run baseline -- path/to/export.jsonl` for a repeatable exact-lead temperature baseline; no score is reported without matching observations.
+
+The Hourly strip inserts an unavailable slot for a missing hour instead of inventing weather for it. Its outlook also avoids a dry-day claim when the available hours are incomplete.
 
 Everything is fetched from the browser. Settings, including provider API keys, are stored in that browser's localStorage, and so is the request ledger, so limits are tracked per browser rather than per API key.
 
@@ -50,7 +52,7 @@ Interface icons come from [Lucide](https://lucide.dev) (ISC). Weather icons are 
 
 ## Experiment dashboard
 
-Open `/lab` (also linked from Settings > Data source) for collection health, provider status, location/window/exact-lead/fusion-version filters, temperature/wind error statistics, precipitation-proxy Brier scores, daily trends, searchable safeguard outcomes, observation and forecast records, raw JSONL export, and dated local notes. Refreshing records reads storage; the normal weather service handles scheduled collection while visible.
+Open `/lab` (also linked from Settings > Data source) for collection health, provider status, location/window/exact-lead/fusion-version filters, temperature/wind error statistics, precipitation-proxy Brier scores, daily trends, searchable safeguard outcomes, observation and forecast records, raw JSONL export, and dated local notes. The browser ledger also records budget denials, 429 responses on retry-after paths, selected cache hits, and dispatched hourly/daily forecast units per accepted stored update. These metrics follow each source's day window and are incomplete for paths outside the ledger; they are not account-wide key usage. Refreshing records reads storage; the normal weather service handles scheduled collection while visible.
 
 No automatic tuning or historical import is enabled. Scores are descriptive; different-source tables can cover different cases, while the shared-case comparison uses common cases. Local notes do not sync to the project notebook. Diagnostics retain at most 200 entries in localStorage and archive health covers the current session. Missing/empty logs do not establish error-free operation. Export includes audit health and stored records; keep exports for reproducible analysis.
 

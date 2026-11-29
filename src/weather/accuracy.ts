@@ -30,7 +30,7 @@ const HOUR = 3_600_000, MIN = 60_000, DAY = 24 * HOUR;
 /** Reaches past 48 h so a long-lead slot still fills if the app was closed near its cutoff. */
 const CAPTURE_HOURS = 60;
 
-export type Source = Provider | 'blend';
+export type Source = Provider | 'blend' | 'selected';
 export type ReportSource = Source | 'equal';
 
 export type ForecastRow = {
@@ -40,7 +40,9 @@ export type ForecastRow = {
   pop: number | null;
   capturedAt: number;
   availableAt: number;
-  issuedAt: number | null; // null when unknown, and always null for a blend
+  /** Availability of selected fields that may come from other providers. */
+  fieldAvailableAt?: { windMs: number | null; pop: number | null };
+  issuedAt: number | null; // null when unknown, and for an assembled display row
   interpolated: boolean;
   fusionVersion: string;
 };
@@ -77,14 +79,16 @@ export function forecastRows(scope: string, batches: Batch[], c: FuseContext): F
     if (!perSource.length) continue;
     const f = fuseHour(target, live, c);
     const offEvent = f.flags.some(x => x === 'pop_rain_only_1h' || x === 'pop_any_precip_3h');
-    const blend = {
-      ...base, source: 'blend' as Source, tempC: f.tempC,
+    const selected = {
+      ...base, source: 'selected' as Source, tempC: f.tempC,
       windMs: f.flags.includes('wind_support_unresolved') ? null : f.wind?.speedMs ?? null,
       pop: offEvent ? null : f.pop,
-      availableAt: Math.max(...perSource.map(r => r.availableAt)), issuedAt: null, interpolated: f.flags.includes('interpolated'),
+      availableAt: f.selectedAt.tempC!,
+      fieldAvailableAt: { windMs: f.selectedAt.windMs, pop: offEvent ? null : f.selectedAt.pop },
+      issuedAt: null, interpolated: f.tempInterpolated,
     };
     for (const lead of leads) {
-      for (const r of [...perSource, blend]) out.push({ ...r, lead, id: `${scope}|${target}|${lead}|${r.source}` });
+      for (const r of [...perSource, selected]) out.push({ ...r, lead, id: `${scope}|${FUSION_VERSION}|${target}|${lead}|${r.source}` });
     }
   }
   return out;
@@ -209,7 +213,8 @@ export function buildReport(forecasts: ForecastRow[], truth: TruthRow[], o: { no
   const rainSums: Record<string, { n: number; sq: number; wet: number }> = {};
   const scoreTemp = (src: string, lead: number, e: number) => add(((tempSums[src] ??= {})[bucketOf(lead)] ??= zero()), e);
 
-  const providers = [...new Set(known.map(r => r.source))].filter((s): s is Provider => s !== 'blend').sort();
+  const modelSource: 'blend' | 'selected' = selectedVersion.startsWith('selection-') ? 'selected' : 'blend';
+  const providers = [...new Set(known.map(r => r.source))].filter((s): s is Provider => s !== 'blend' && s !== 'selected').sort();
   const matched: { day: number; errs: Record<string, number> }[] = [];
   const paired = new Set<number>();
 
@@ -217,7 +222,7 @@ export function buildReport(forecasts: ForecastRow[], truth: TruthRow[], o: { no
     const { target, lead } = rows[0];
     const t = truths.get(target);
     const obsT = truthFor(t, 'tempC'), obsW = truthFor(t, 'windMs'), wet = truthFor(t?.filter(r => r.rainEvent === RAIN_EVENT), 'wet');
-    const singles = rows.filter(r => r.source !== 'blend' && r.tempC != null);
+    const singles = rows.filter(r => r.source !== 'blend' && r.source !== 'selected' && r.tempC != null);
     if (obsT != null) {
       if (rows.some(r => r.tempC != null)) paired.add(target);
       const errs: Record<string, number> = {};
@@ -230,13 +235,16 @@ export function buildReport(forecasts: ForecastRow[], truth: TruthRow[], o: { no
         errs.equal = singles.reduce((s, r) => s + r.tempC!, 0) / singles.length - obsT;
         scoreTemp('equal', lead, errs.equal);
       }
-      if (errs.blend != null && providers.length >= 2 && providers.every(p => errs[p] != null)) {
+      if (errs[modelSource] != null && providers.length >= 2 && providers.every(p => errs[p] != null)) {
         matched.push({ day: Math.floor(target / DAY), errs });
       }
     }
     for (const r of rows) {
-      if (obsW != null && r.windMs != null) add((windSums[r.source] ??= zero()), r.windMs - obsW);
-      if (wet != null && r.pop != null) {
+      const cutoff = target - lead * HOUR;
+      const windKnown = r.fieldAvailableAt ? r.fieldAvailableAt.windMs != null && r.fieldAvailableAt.windMs <= cutoff : true;
+      const popKnown = r.fieldAvailableAt ? r.fieldAvailableAt.pop != null && r.fieldAvailableAt.pop <= cutoff : true;
+      if (obsW != null && r.windMs != null && windKnown) add((windSums[r.source] ??= zero()), r.windMs - obsW);
+      if (wet != null && r.pop != null && popKnown) {
         const s = (rainSums[r.source] ??= { n: 0, sq: 0, wet: 0 });
         const y = wet ? 1 : 0;
         s.n++; s.sq += (r.pop - y) ** 2; s.wet += y;
@@ -267,11 +275,11 @@ export function buildReport(forecasts: ForecastRow[], truth: TruthRow[], o: { no
     const byDay = new Map<number, { blend: number; best: number; n: number }>();
     for (const m of matched) {
       const d = byDay.get(m.day) ?? { blend: 0, best: 0, n: 0 };
-      d.blend += Math.abs(m.errs.blend); d.best += Math.abs(m.errs[best.source]); d.n++;
+      d.blend += Math.abs(m.errs[modelSource]); d.best += Math.abs(m.errs[best.source]); d.n++;
       byDay.set(m.day, d);
     }
     comparison = {
-      pairs: matched.length, days: byDay.size, blendMae: mae('blend')!, equalMae: mae('equal'), best,
+      pairs: matched.length, days: byDay.size, blendMae: mae(modelSource)!, equalMae: mae('equal'), best,
       blendWonDays: [...byDay.values()].filter(d => d.blend < d.best).length,
     };
   }

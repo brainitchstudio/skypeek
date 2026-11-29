@@ -12,11 +12,12 @@
 
 ## A useful view of the weather
 
-The main screens keep the everyday forecast simple: **Today**, **Hourly**, and **10 Day**. Open **Radar** when you want the detail behind it. Choose a place, step through real scan times, inspect a storm, and see active National Weather Service alerts on the map.
+The main screens keep the everyday forecast simple: **Today**, **Hourly**, and **Look Ahead**. Look Ahead has a weekend planner and the 10 Day forecast. Open **Radar** when you want the detail behind it. Choose a place, step through real scan times, inspect a storm, and see active National Weather Service alerts on the map.
 
 | Explore | What you can do |
 | --- | --- |
 | **Forecasts at a glance** | Check current conditions, the next hours, and a 10 day outlook for saved US places. |
+| **Weekend planner** | Compare Saturday and Sunday, and see a three-hour outdoor window when enough hourly data is available. Missing rain chances stay unknown. |
 | **Radar with context** | Use NOAA national or station radar, or RainViewer. Play real frames, switch between a flat map and satellite imagery, and turn on storm, lightning, wind, temperature, and alert layers. |
 | **A look ahead** | Continue NOAA national radar playback into clearly labeled HRRR model forecast frames for up to 18 hours. These are simulated weather, separate from observed radar. |
 | **Storm SpotCheck** | Select a storm outline and a spot on the map to see a movement based arrival estimate, the spot forecast, and active warnings. You can also check a spot on its own. |
@@ -29,9 +30,10 @@ The main screens keep the everyday forecast simple: **Today**, **Hourly**, and *
 
 **The map tells you what you are looking at.** Radar frames show their time and source. Historical storm reports stay aligned with their selected frame when available, while live overlays are labeled as live. HRRR frames are marked as model forecasts. Missing data is shown as unavailable instead of filled with invented measurements.
 
-**Forecast sources are used with care.** The National Weather Service provides the baseline. Optional connected providers can add comparable forecasts, while caching and request budgets keep routine use measured. Official alerts have their own path, so a forecast source failure does not silently erase them.
+**Forecast sources are used with care.** The National Weather Service provides the baseline. Sky Peek selects one eligible source for each forecast value, using coverage, freshness, and field meaning while showing source disagreement. Optional connected providers can add comparable forecasts. Caching and request budgets keep routine use measured. Official alerts have their own path, so a forecast source failure does not silently erase them.
 
-**Accuracy can be checked over time.** Sky Peek keeps forecast and nearby observation records in your browser and offers an experiment dashboard at `/lab`. It reports coverage and error alongside request use. These records are descriptive; the app does not automatically change its forecast weights.
+**Accuracy can be checked over time.** Sky Peek keeps forecast and nearby observation records in your browser and offers an experiment dashboard at `/lab`. It reports coverage and error alongside request use. These records are descriptive; the app does not automatically change source selection.
+For a repeatable file-based baseline, export raw records from `/lab` and run `npm run baseline -- path/to/export.jsonl`. The script reports exact-lead paired temperature errors, or explicitly says when no valid pairs exist. Data collected under the older `fusion-v1` policy remains separate from `selection-v1`.
 
 > [!NOTE]
 > Sky Peek is in beta and currently focuses on US locations. Storm movement and lightning proximity are estimates. For severe weather decisions, follow official [National Weather Service](https://www.weather.gov/) guidance.

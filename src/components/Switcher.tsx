@@ -4,7 +4,7 @@ import type { Screen } from '@/lib/settings';
 import type { Place } from '@/lib/types';
 
 export const NAV_ITEMS: [Exclude<Screen, 'alertDetail'>, string, LucideIcon][] = [
-  ['today', 'Today', Sun], ['hourly', 'Hourly', ChartNoAxesColumn], ['days', '10 Day', CalendarDays],
+  ['today', 'Today', Sun], ['hourly', 'Hourly', ChartNoAxesColumn], ['days', 'Look Ahead', CalendarDays],
   ['radar', 'Radar', Radar], ['alerts', 'Alerts', TriangleAlert], ['settings', 'Settings', Settings],
 ];
 

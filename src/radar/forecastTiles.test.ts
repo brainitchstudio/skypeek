@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bench, remaining, spend } from '@/api/budget';
+import { admit, bench, remaining } from '@/api/budget';
 import { recordDiagnostic } from '@/weather/diagnostics';
 import type { RadarFrame } from '@/api/weather';
 
-vi.mock('@/api/budget', () => ({ spend: vi.fn(), bench: vi.fn(), remaining: vi.fn(() => 100) }));
+vi.mock('@/api/budget', () => ({ admit: vi.fn(() => true), bench: vi.fn(), remaining: vi.fn(() => 100) }));
 vi.mock('@/weather/diagnostics', () => ({ recordDiagnostic: vi.fn() }));
 
 class FakeWorker {
@@ -32,7 +32,7 @@ describe('forecast tiles', () => {
   beforeEach(() => {
     FakeWorker.throws = false;
     vi.stubGlobal('Worker', FakeWorker);
-    vi.mocked(spend).mockClear(); vi.mocked(bench).mockClear(); vi.mocked(recordDiagnostic).mockClear();
+    vi.mocked(admit).mockClear(); vi.mocked(bench).mockClear(); vi.mocked(recordDiagnostic).mockClear();
     vi.mocked(remaining).mockReturnValue(100);
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -71,12 +71,13 @@ describe('forecast tiles', () => {
     expect(FakeWorker.last.posted[1]).toEqual({ id, type: 'cancel' });
   });
 
-  it('applies worker request reports to the ledger', async () => {
+  it('authorizes a worker request before it can fetch', async () => {
     const { startForecastWorker } = await load();
     startForecastWorker();
-    FakeWorker.last.reply({ type: 'charge' });
+    FakeWorker.last.reply({ type: 'authorize', requestId: 7 });
     FakeWorker.last.reply({ type: 'bench' });
-    expect(spend).toHaveBeenCalledWith('hrrr');
+    expect(admit).toHaveBeenCalledWith('hrrr', 1, 'optional');
+    expect(FakeWorker.last.posted.at(-1)).toEqual({ type: 'authorization', requestId: 7, allowed: true });
     expect(bench).toHaveBeenCalledWith('hrrr', 60_000);
   });
 

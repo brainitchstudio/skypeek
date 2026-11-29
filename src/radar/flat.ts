@@ -3,7 +3,7 @@
 // whichever source drew it and stays crisp past the source's own zoom limit.
 // No MapLibre import here: weather.ts needs this and must stay out of the map chunk.
 
-import { bench, spend, type SourceId } from '@/api/budget';
+import { admit, bench, RateLimitError, type SourceId } from '@/api/budget';
 import { fieldValue, type GribField } from './grib2';
 import scale from './reflectivityScale.json';
 
@@ -134,7 +134,7 @@ const fields = new Map<string, Promise<Float32Array>>(); // children of one tile
 
 async function fetchField(kind: Kind, url: string): Promise<Float32Array> {
   const source = SOURCE_OF[kind];
-  if (source) spend(source);
+  if (source && !admit(source, 1, 'optional')) throw new RateLimitError(source);
   const res = await fetch(url);
   if (res.status === 429 && source) bench(source);
   if (!res.ok) throw new Error(`Tile failed: ${res.status}`);

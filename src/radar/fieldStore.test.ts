@@ -169,6 +169,12 @@ describe('createFieldStore compressed bytes', () => {
 });
 
 describe('fetchRange', () => {
+  it('does not fetch when the main thread denies authorization', async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    await expect(fetchRange(key(1), never, () => false)).rejects.toThrow('budget');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   const k = key(1);
   const partial = (body = new Uint8Array(10), range = 'bytes 10-19/999') => new Response(body, { status: 206, headers: { 'Content-Range': range } });
@@ -179,7 +185,19 @@ describe('fetchRange', () => {
     const report = vi.fn();
     await expect(fetchRange(k, never, report)).resolves.toHaveLength(10);
     expect(new Headers((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers).get('Range')).toBe('bytes=10-19');
-    expect(report.mock.calls).toEqual([['charge']]);
+    expect(report.mock.calls).toEqual([['charge', never]]);
+  });
+
+  it('does not fetch if cancelled while waiting for authorization', async () => {
+    const controller = new AbortController();
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    let authorize!: (allowed: boolean) => void;
+    const pending = fetchRange(k, controller.signal, () => new Promise<boolean>(resolve => { authorize = resolve; }));
+    controller.abort();
+    authorize(true);
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('stops without reading a full file sent instead of a range', async () => {

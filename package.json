@@ -1,7 +1,7 @@
 {
   "name": "sky-peek",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "engines": {
     "node": ">=22"
   },
@@ -13,7 +13,8 @@
     "build": "next build",
     "package:shared": "SKY_PEEK_STANDALONE_BUILD=1 npm run build && node scripts/package-shared.mjs",
     "start": "next start",
-    "test": "vitest run"
+    "test": "vitest run",
+    "baseline": "node scripts/accuracy-baseline.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.68.0",

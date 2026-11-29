@@ -3,7 +3,7 @@ import { inLimits } from '@/weather/safeguards';
 // Real data behind the radar's non-precipitation layers. All free, so they work
 // with every radar source and never spend a keyed source's limited calls.
 
-import { admit, cooldownFor429, RateLimitError, remaining, spend } from './budget';
+import { admit, cooldownFor429, RateLimitError } from './budget';
 import { mapAlert, sortAlerts, type NwsAlertFeature } from '@/lib/alerts';
 import type { WeatherAlert } from '@/lib/types';
 import { flatTiles } from '@/radar/flat';
@@ -105,8 +105,7 @@ const MAX_HOPS = 10;
 export async function followWarning(id: string, signal?: AbortSignal): Promise<WeatherAlert> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   for (let hop = 0; hop <= MAX_HOPS; hop++) {
-    if (remaining('nwsalerts') < 1) throw new Error('Warning request budget reached');
-    spend('nwsalerts');
+    if (!admit('nwsalerts', 1, 'optional')) throw new RateLimitError('nwsalerts');
     const r = await fetch(`https://api.weather.gov/alerts/${encodeURIComponent(id)}`, { headers: { accept: 'application/geo+json' }, signal });
     if (!r.ok) throw new Error(`Warning failed: ${r.status}`);
     const f = await r.json() as NwsAlertFeature;
@@ -188,7 +187,7 @@ export async function getPointWeather(lat: number, lon: number): Promise<PointWe
 
 /** Real alerts in force at any US spot, not just the saved place. */
 export async function getPointAlerts(lat: number, lon: number): Promise<WeatherAlert[]> {
-  spend('nwsalerts');
+  if (!admit('nwsalerts', 1, 'optional')) throw new RateLimitError('nwsalerts');
   const r = await fetch(`https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`, { headers: { accept: 'application/geo+json' }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`Alerts failed: ${r.status}`);
   const { features } = (await r.json()) as { features: NwsAlertFeature[] };
@@ -198,8 +197,7 @@ export async function getPointAlerts(lat: number, lon: number): Promise<WeatherA
 
 /** Official active NWS alerts affecting the visible radar area, by polygon or county code. */
 export async function getRadarWarnings(bounds: Bounds, signal?: AbortSignal): Promise<WeatherAlert[]> {
-  if (remaining('nwsalerts') < 1) throw new Error('Warning request budget reached');
-  spend('nwsalerts');
+  if (!admit('nwsalerts', 1, 'optional')) throw new RateLimitError('nwsalerts');
   const params = new URLSearchParams(Object.entries(bounds).map(([key, value]) => [key, value.toFixed(4)]));
   const r = await fetch(`/api/radar-warnings?${params}`, { signal });
   if (!r.ok) throw new Error(`Map warnings failed: ${r.status}`);

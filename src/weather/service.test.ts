@@ -96,13 +96,12 @@ describe('tick', () => {
     expect(s.alertFeed.status).toBe('fresh');
   });
 
-  it('blends a challenger only where fields are comparable', async () => {
+  it('selects an eligible source without averaging challenger values', async () => {
     const s = await tick(req({ place: fresh(), keys: { tomorrow: 'k' } }));
     const h = s.forecast!.hours[0];
-    expect(h.sources?.map(x => x.provider).sort()).toEqual(['nws', 'tomorrow']);
-    expect(h.tempF).toBeGreaterThan(50);
-    expect(h.tempF).toBeLessThan(68);
-    expect(h.pop).toBeGreaterThan(20);
+    expect(h.sources?.map(x => x.provider)).toEqual(['nws']);
+    expect(h.tempF).toBe(50);
+    expect(h.pop).toBe(20);
   });
 
   it('never fetches a keyed provider without a verified key', async () => {
@@ -288,7 +287,10 @@ describe('accuracy log', () => {
     await new Promise(r => setImmediate(r));
     expect(calls.length).toBe(before);
     expect(calls.some(u => u.includes('/observations?'))).toBe(false);
-    expect((await accuracyExport(p)).split('\n').some(l => l.includes('"source":"blend"'))).toBe(true);
+    expect((await accuracyExport(p)).split('\n').some(l => {
+      const record = JSON.parse(l);
+      return record.event_type === 'source_forecast' && record.payload?.source === 'selected';
+    })).toBe(true);
   });
 
   it('skips the log entirely in a hidden tab', async () => {

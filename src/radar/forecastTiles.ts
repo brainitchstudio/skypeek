@@ -1,7 +1,7 @@
 // Connects MapLibre's tile requests to the forecast worker, and applies the
 // worker's request reports to the ledger, which only exists on the main thread.
 
-import { bench, remaining, spend } from '@/api/budget';
+import { admit, bench, remaining } from '@/api/budget';
 import type { RadarFrame } from '@/api/weather';
 import { recordDiagnostic } from '@/weather/diagnostics';
 import type { FieldKey, ForecastReply, ForecastRequest } from './fieldStore';
@@ -17,8 +17,8 @@ const listeners = new Set<() => void>();
 
 function handle(reply: ForecastReply) {
   if ('type' in reply) {
-    if (reply.type === 'charge') spend('hrrr');
-    else bench('hrrr', 60_000);
+    if (reply.type === 'authorize') worker?.postMessage({ type: 'authorization', requestId: reply.requestId, allowed: admit('hrrr', 1, 'optional') } satisfies ForecastRequest);
+    else if (reply.type === 'bench') bench('hrrr', 60_000);
     return;
   }
   const waiting = pending.get(reply.id);

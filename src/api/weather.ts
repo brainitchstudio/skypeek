@@ -1,7 +1,7 @@
 import type { ExtendedDay, NwsPeriod } from '@/lib/forecast';
 import { iconForWmo } from '@/lib/format';
 import type { LiveConditions, Place } from '@/lib/types';
-import { admit, bench, cooldownFor429, remaining, spend, type SourceId } from './budget';
+import { admit, bench, cooldownFor429, recordBudgetMetric, remaining, type SourceId } from './budget';
 import { imageryTiles } from '@/radar/imagery';
 import { TOMORROW_CODES } from '@/weather/adapters';
 import { inLimits } from '@/weather/safeguards';
@@ -21,9 +21,8 @@ const responses = new Map<string, { at: number; value: Promise<unknown> }>();
 /** One response per URL per `ttl`, so screens sharing data share a single call. */
 function cachedJson<T>(url: string, ttl: number, source?: SourceId): Promise<T> {
   const hit = responses.get(url);
-  if (hit && Date.now() - hit.at < ttl) return hit.value as Promise<T>;
-  if (source === 'openmeteo' && !admit(source)) return Promise.reject(new Error('Extended forecast budget reached'));
-  if (source && source !== 'openmeteo') spend(source);
+  if (hit && Date.now() - hit.at < ttl) { if (source) recordBudgetMetric(source, 'cacheHit'); return hit.value as Promise<T>; }
+  if (source && !admit(source)) return Promise.reject(new Error(`${source} request budget reached`));
   const value = json<T>(url).catch(error => {
     if (source === 'openmeteo' && error?.status === 429) cooldownFor429(source, null);
     throw error;
@@ -61,13 +60,14 @@ export function getPoint(lat: number, lon: number): Promise<NwsPoint> {
   const now = Date.now();
   for (const [id, entry] of points) if (now - entry.at >= POINT_CACHE_TTL || entry.at > now) points.delete(id);
   const hit = points.get(key);
-  if (hit) return hit.value;
+  if (hit) { recordBudgetMetric('nws', 'cacheHit'); return hit.value; }
   let p: Promise<NwsPoint>;
   const saved = savedPoints()[key];
   if (saved && saved.point.observationStations) {
+    recordBudgetMetric('nws', 'cacheHit');
     p = Promise.resolve(saved.point);
   } else {
-    spend('nws');
+    if (!admit('nws')) return Promise.reject(new Error('NWS request budget reached'));
     p = json<{ properties: NwsPoint }>(`${NWS}/points/${key}`).then(j => {
       const all = savedPoints();
       all[key] = { at: Date.now(), point: j.properties };
@@ -177,7 +177,7 @@ export async function getLiveConditions(provider: number, key: string, place: Pl
   } as Record<number, [string, (j: any) => Omit<LiveConditions, 'provider' | 'at'>]>)[provider];
 
   let r: Response;
-  spend(PROVIDER_SOURCE[provider]);
+  if (!admit(PROVIDER_SOURCE[provider])) throw new Error(`${name} request budget reached. Try again later.`);
   try {
     r = await fetch(source[0], { headers: { accept: 'application/json' } });
   } catch {
@@ -220,8 +220,7 @@ export function restoredSource(before: RadarPick | null, now: RadarPick): string
 export async function getRadarFrames(src: number, owKey: string, tmKey: string): Promise<{ frames: RadarFrame[]; now: number }> {
   if (src === 1) {
     type R = { host: string; radar: { past: { time: number; path: string }[]; nowcast?: { time: number; path: string }[] } };
-    spend('rainviewer');
-    const j = await cachedJson<R>('https://api.rainviewer.com/public/weather-maps.json', 2 * MINUTE);
+    const j = await cachedJson<R>('https://api.rainviewer.com/public/weather-maps.json', 2 * MINUTE, 'rainviewer');
     const past = j.radar.past.slice(-10), cast = j.radar.nowcast ?? [];
     const all = [...past, ...cast];
     const fmt = (t: number) => clock12(new Date(t * 1000));

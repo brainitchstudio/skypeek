@@ -3,10 +3,10 @@
 
 import type { Product, Provider } from './types';
 
-export const FUSION_VERSION = 'fusion-v1';
+export const FUSION_VERSION = 'selection-v1';
 export const MAPPING_VERSION = 1;
 
-/** Kill switches. Turning a provider off here stops fetching and blending it. */
+/** Kill switches. Turning a provider off here stops fetching and selecting it. */
 export const ENABLED: Record<Provider, boolean> = { nws: true, openweather: true, tomorrow: true, weatherapi: true };
 
 /** Modest US prior for NWS: a product assumption, not measured superiority. */

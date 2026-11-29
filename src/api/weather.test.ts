@@ -38,7 +38,7 @@ describe('getPointHour', () => {
   it('reads the coming hour without saving the point', async () => {
     const setItem = stubNws({ temperature: 71, windSpeed: '12 mph', shortForecast: 'Showers', probabilityOfPrecipitation: { value: 60 } });
     expect(await getPointHour(41.1, -88.2)).toMatchObject({ tempF: 71, wind: '12 mph', rainPct: 60, condition: 'Showers' });
-    expect(setItem).not.toHaveBeenCalled();
+    expect(setItem.mock.calls.some(([key]) => key === POINT_CACHE_KEY)).toBe(false);
   });
   it('labels the hour in progress with its own start', async () => {
     const startTime = new Date(Date.now() - 30 * 60_000).toISOString();
