@@ -18,6 +18,7 @@ The main screens keep the everyday forecast simple: **Today**, **Hourly**, and *
 | --- | --- |
 | **Forecasts at a glance** | Check current conditions, the next hours, and a 10 day outlook for saved US places. |
 | **Weekend planner** | Compare Saturday and Sunday, see explained three-hour forecast windows and a separate backup when available, and review current alerts and hourly coverage. Missing rain chances stay unknown. |
+| **Photo, outdoor health and forecast changes** | Look Ahead shows provider-supplied golden hour, sunset, twilight, cloud, UV and modeled U.S. AQI forecasts, plus a browser-local comparison with an earlier displayed forecast. Each card can be hidden in Settings. Missing data stays unavailable. |
 | **Radar with context** | Use NOAA national or station radar, or RainViewer. Play real frames, switch between a flat map and satellite imagery, and turn on storm, lightning, wind, temperature, and alert layers. |
 | **A look ahead** | Continue NOAA national radar playback into clearly labeled HRRR model forecast frames for up to 18 hours. These are simulated weather, separate from observed radar. |
 | **Storm SpotCheck** | Select a storm outline and a spot on the map to see a movement based arrival estimate, the spot forecast, and active warnings. You can also check a spot on its own. |

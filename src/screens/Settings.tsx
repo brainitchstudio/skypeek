@@ -19,6 +19,8 @@ const CREDITS: [string, string, string][] = [
   ['Forecasts and alerts', 'National Weather Service, NOAA', 'https://www.weather.gov'],
   ['Optional forecast sources', '© OpenWeather, Tomorrow.io, WeatherAPI', 'https://openweathermap.org'],
   ['Extended forecast and place search', 'Weather data by Open-Meteo, CC BY 4.0', 'https://open-meteo.com'],
+  ['Sunset, golden hour and civil twilight', 'Sun data by Sunrise-Sunset.org', 'https://sunrise-sunset.org/api'],
+  ['Clouds, UV and modeled air quality', 'Open-Meteo / CAMS ENSEMBLE', 'https://open-meteo.com/en/docs/air-quality-api'],
   ['Map data', '© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'],
   ['Map tiles', 'OpenFreeMap, © OpenMapTiles', 'https://openfreemap.org'],
   ['County lines', 'US Census Bureau', 'https://www.census.gov'],
@@ -62,6 +64,13 @@ export function SettingsScreen({ weather, place, gpsError, onReplayTour, onShowW
         <div className="field">
           <Label>Temperature units</Label>
           <Segmented<Units> value={s.units} onChange={units => set({ units })} options={[['F', '°F'], ['C', '°C']]} className="start" />
+        </div>
+        <div className="field">
+          <Label>Look Ahead details</Label>
+          <p className="help">Choose which extra forecast cards appear in Look Ahead.</p>
+          <ToggleRow on={s.showPhotoSky} onClick={() => set({ showPhotoSky: !s.showPhotoSky })}><span className="row-name">Photo &amp; sky</span></ToggleRow>
+          <ToggleRow on={s.showOutdoorHealth} onClick={() => set({ showOutdoorHealth: !s.showOutdoorHealth })}><span className="row-name">UV &amp; air quality</span></ToggleRow>
+          <ToggleRow on={s.showForecastChanges} onClick={() => set({ showForecastChanges: !s.showForecastChanges })}><span className="row-name">What changed?</span></ToggleRow>
         </div>
         <div className="field">
           <Label>SkyPeek guide</Label>

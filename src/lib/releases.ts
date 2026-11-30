@@ -8,6 +8,15 @@ export type Release = { version: string; title: string; changes: string[] };
 // visitor are shown together the next time they open the app.
 export const RELEASES: Release[] = [
   {
+    version: '1.7.0',
+    title: 'More ways to look ahead',
+    changes: [
+      'Photo & sky shows supplied golden-hour, sunset, twilight, cloud-cover, and clear-sky forecast data.',
+      'Outdoor health shows modeled UV and U.S. AQI forecasts with source labels; unavailable values stay blank.',
+      'What changed? compares matching forecast dates and hours saved in this browser. Each new card can be hidden in Settings.',
+    ],
+  },
+  {
     version: '1.6.2',
     title: 'A fresh look ahead',
     changes: [

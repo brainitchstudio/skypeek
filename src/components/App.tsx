@@ -13,6 +13,7 @@ import { SettingsProvider, useSettings, type Screen } from '@/lib/settings';
 import { saveSettings } from '@/lib/settingsPersistence';
 import type { Place } from '@/lib/types';
 import { useAlertDelivery, useWeather } from '@/lib/useWeather';
+import { useForecastChanges } from '@/lib/forecastChanges';
 import { AlertDetailScreen, AlertsScreen } from '@/screens/Alerts';
 import { DaysScreen } from '@/screens/Days';
 import { HourlyScreen } from '@/screens/Hourly';
@@ -28,6 +29,7 @@ function Shell() {
   const { s, set } = useSettings();
   const { place, error: gpsError } = useLocation();
   const weather = useWeather(place, s);
+  const forecastChange = useForecastChanges(place, weather.forecast, weather.updatedAt, s.showForecastChanges);
   useAlertDelivery(weather.alerts, s);
   const [hour, setHour] = useState<number | null>(null);
   const [intro, setIntro] = useState<'location' | 'tour' | 'release' | null>(null);
@@ -103,7 +105,7 @@ function Shell() {
       </header>}
       {s.screen === 'today' && <TodayScreen {...common} banner={banner} onHour={i => { setHour(i); nav('hourly'); }} />}
       {s.screen === 'hourly' && <HourlyScreen weather={weather} selected={hour} onSelect={setHour} />}
-      {s.screen === 'days' && <DaysScreen weather={weather} nav={nav} />}
+      {s.screen === 'days' && <DaysScreen weather={weather} nav={nav} place={place} forecastChange={forecastChange} />}
       {s.screen === 'radar' && <RadarScreen {...common} />}
       {s.screen === 'alerts' && <AlertsScreen {...common} />}
       {s.screen === 'alertDetail' && <AlertDetailScreen {...common} />}

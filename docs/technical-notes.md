@@ -16,6 +16,8 @@ For GitHub deployment to a Hostinger subdomain, see [Hostinger deployment](docs/
 - Forecasts, hourly data, current observations and alerts: National Weather Service (no key)
 - Optional forecast sources: OpenWeather, Tomorrow.io and WeatherAPI, with a verified key
 - Days 8–10 and place search: Open-Meteo (no key)
+- Look Ahead photo card: Sunrise-Sunset.org v2 supplies sunset, civil dusk and evening golden hour; Open-Meteo supplies hourly cloud cover and WMO sky condition. The card reports provider forecast values and does not infer clear skies from a rain chance.
+- Look Ahead health card: Open-Meteo / CAMS ENSEMBLE supplies modeled hourly UV and U.S. AQI forecasts. These are forecasts, not local air-monitor observations. Each card can be hidden separately in Settings; hidden cards do not request their feed.
 - Radar: RainViewer (no key), or OpenWeather or Tomorrow.io with a verified key
 - Forecast radar: NOAA HRRR GRIB2 files, read directly in the browser (no key)
 - Radar layers: storm cells from NWS NEXRAD via Iowa Environmental Mesonet, lightning density from NOAA nowCOAST, wind and temperature from Open-Meteo (no keys). Individual lightning reports use an OpenWeather Lightning API entitlement on the existing OpenWeather key (50 km radius), or an optional Weather Company Recent Lightning Strikes for Region key (100-mile radius).
@@ -40,7 +42,7 @@ Radar imagery preserves provider colors, transparency, and precipitation types t
 
 The Hourly strip inserts an unavailable slot for a missing hour instead of inventing weather for it. Its outlook also avoids a dry-day claim when the available hours are incomplete.
 
-Everything is fetched from the browser. Settings, including provider API keys, are stored in that browser's localStorage, and so is the request ledger, so limits are tracked per browser rather than per API key.
+Most weather data is fetched from the browser. The Look Ahead photo and health feeds use `/api/outdoor-details`, a server route with cached provider requests and independently unavailable fields. What changed? saves the latest displayed forecast per viewed location in browser localStorage and compares only matching dates and hours after a newer fetch. It omits nonstandard hourly rain chances and estimated daily highs. Settings, including provider API keys, are stored in that browser's localStorage, and so is the request ledger, so limits are tracked per browser rather than per API key.
 
 The radar checks NOAA lightning density around the active location every five minutes, including when the lightning layer is hidden. Activity estimated within 10 miles shows a persistent shelter banner. Density pixels are an approximately 8 km grid, so their positions and distances are approximate. Individual strike markers appear only when a connected point-report product is available; clicking one shows its reported time, location, and available quality details. Point reports are live and independent of the selected radar playback frame. The OpenWeather documentation currently lists a `demo.openweathermap.org` endpoint for this product; live access and browser CORS behavior require testing with an entitled key.
 

@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Pending, StaleNote, type ScreenProps } from './shared';
+import { LookAheadDetails } from './LookAheadDetails';
 import { Icon } from '@/components/ui';
 import { TodayBackground } from '@/components/TodayBackground';
 import { dailyOutlook } from '@/lib/forecast';
 import { clock, COLORS, temp } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import { weekendPlan } from '@/lib/weekendPlanner';
+import type { useForecastChanges } from '@/lib/forecastChanges';
 import { weatherForPlace } from '@/lib/todayScene';
 import type { Day } from '@/lib/types';
 
@@ -37,7 +39,7 @@ function useDayPanes(start: number) {
   return { p, pick };
 }
 
-export function DaysScreen({ weather, nav }: Pick<ScreenProps, 'weather' | 'nav'>) {
+export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenProps, 'weather' | 'nav' | 'place'> & { forecastChange: ReturnType<typeof useForecastChanges> }) {
   const { s, set } = useSettings();
   const [tab, setTab] = useState<'weekend' | 'ten-day'>('weekend');
   const f = weather.forecast;
@@ -113,7 +115,7 @@ export function DaysScreen({ weather, nav }: Pick<ScreenProps, 'weather' | 'nav'
           <p>{weather.updatedAt ? `Latest forecast data fetched ${weather.updatedAt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: f.timeZone })} at ${clock(weather.updatedAt, f.timeZone)}.` : 'Forecast update time unavailable.'}{weather.staleSince ? ' This forecast may be out of date.' : ''}</p>
           {activeAlerts.length > 0 ? <div className="weekend-alerts"><strong>{weather.alertFeed.status === 'fresh' ? 'Current NWS alerts' : 'Last known NWS alerts'}</strong>{activeAlerts.map(a => <button type="button" key={a.id} onClick={() => nav('alertDetail', { alertId: a.id })}>{a.title}{a.until ? ` · ${a.until}` : ''}</button>)}<small>Review official alerts before outdoor plans.</small></div> : weather.alertFeed.status !== 'fresh' && <p>Alert status is {weather.alertFeed.status === 'unsupported' ? 'unavailable for this location' : 'unavailable or out of date'}. Check official warnings before outdoor plans.</p>}
         </div>
-      </section> : <div className="weekend-empty">The next weekend is outside the available forecast. Check the 10 Day view for the latest outlook.</div>}</div>}
+      </section> : <div className="weekend-empty">The next weekend is outside the available forecast. Check the 10 Day view for the latest outlook.</div>}<LookAheadDetails place={place} forecast={f} change={forecastChange} /></div>}
       {tab === 'ten-day' && <div id="ten-day-panel" role="tabpanel" aria-labelledby="ten-day-tab" className="days-body">
         <div className="day-list">
           {days.map((d, i) => (

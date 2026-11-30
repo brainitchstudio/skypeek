@@ -37,6 +37,9 @@ export const DEFAULTS = {
   radarProduct: 'sr_bref',
   radarForecastHours: 6, // 2, 6 or 18
   units: 'F' as Units,
+  showPhotoSky: true,
+  showOutdoorHealth: true,
+  showForecastChanges: true,
 };
 
 export type Settings = typeof DEFAULTS;
