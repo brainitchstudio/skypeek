@@ -8,6 +8,14 @@ export type Release = { version: string; title: string; changes: string[] };
 // visitor are shown together the next time they open the app.
 export const RELEASES: Release[] = [
   {
+    version: '1.6.2',
+    title: 'A fresh look ahead',
+    changes: [
+      'Look Ahead now carries a subtle weather scene based on the forecast shown in each view.',
+      'The weekend planner makes the day comparison and suggested outdoor times easier to scan.',
+    ],
+  },
+  {
     version: '1.6.1',
     title: 'Clearer weekend plans',
     changes: [

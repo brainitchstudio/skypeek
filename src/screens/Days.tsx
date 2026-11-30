@@ -2,10 +2,12 @@ import { useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Pending, StaleNote, type ScreenProps } from './shared';
 import { Icon } from '@/components/ui';
+import { TodayBackground } from '@/components/TodayBackground';
 import { dailyOutlook } from '@/lib/forecast';
 import { clock, COLORS, temp } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import { weekendPlan } from '@/lib/weekendPlanner';
+import { weatherForPlace } from '@/lib/todayScene';
 import type { Day } from '@/lib/types';
 
 const TRANSITION = 'opacity .4s ease, transform .4s cubic-bezier(.2,.7,.2,1)';
@@ -73,9 +75,12 @@ export function DaysScreen({ weather, nav }: Pick<ScreenProps, 'weather' | 'nav'
   const weekendDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
   const windowTime = (iso: string) => clock(new Date(iso), f.timeZone);
   const coverageThrough = weekend?.coverage.through ? `${new Date(weekend.coverage.through).toLocaleDateString('en-US', { weekday: 'short', timeZone: f.timeZone })} ${windowTime(weekend.coverage.through)}` : null;
+  const sceneDay = (tab === 'weekend' ? weekend?.days.find(d => d.date === weekend.bestDay) ?? weekend?.days[0] : null) ?? days[0];
+  const scene = { time: 'afternoon' as const, weather: weatherForPlace(sceneDay.summary, sceneDay.windMph, sceneDay.hiF, true) };
 
   return (
     <div className={`screen days look-ahead${tab === 'weekend' ? ' look-ahead-weekend' : ''}`}>
+      <div className="look-ahead-scene"><TodayBackground scene={scene} /></div>
       <div className="days-head">
         <h1 className="title">Look Ahead</h1>
         <div className="sub">{tab === 'ten-day' ? dailyOutlook(days, x => temp(x, s.units)) : 'Make a plan for the next weekend.'}</div>
@@ -86,20 +91,24 @@ export function DaysScreen({ weather, nav }: Pick<ScreenProps, 'weather' | 'nav'
         <button type="button" role="tab" id="ten-day-tab" aria-controls="ten-day-panel" aria-selected={tab === 'ten-day'} tabIndex={tab === 'ten-day' ? 0 : -1} onKeyDown={onTabKey} onClick={() => setTab('ten-day')}>10 Day</button>
       </div>
       {tab === 'weekend' && <div id="weekend-panel" role="tabpanel" aria-labelledby="weekend-tab">{weekend ? <section className="weekend-plan" aria-label="Weekend planner">
-        <div className="weekend-intro"><span>WEEKEND PLANNER</span><strong>{weekend.bestDay ? `${weekendDay(weekend.bestDay)} looks better` : 'A look at the weekend'}</strong><small>Based on forecast rain, wind, and temperature. A chance of precipitation does not guarantee a dry hour.</small></div>
-        <div className="weekend-days">{weekend.days.map(d => <article key={d.date}>
-          <div><strong>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}</strong>{weekend.bestDay === d.date && <em>Best day</em>}</div>
-          <p>{temp(d.hiF, s.units)} high · {d.pop == null ? 'Rain chance unavailable' : `${d.pop}% precipitation chance`} · {d.windMph == null ? 'Wind unavailable' : `${d.windMph} mph wind`}</p>
+        <div className="weekend-intro"><span>THE WEEKEND, AT A GLANCE</span><h2>{weekend.bestDay ? `${weekendDay(weekend.bestDay)} looks better.` : 'Find your moment outside.'}</h2><p>Compare the days, then pick a time that fits the forecast.</p></div>
+        <div className="weekend-section-heading"><span>01 / THE DAYS</span><strong>Weekend forecast</strong></div>
+        <div className="weekend-days">{weekend.days.map(d => <article key={d.date} className={weekend.bestDay === d.date ? 'weekend-day-best' : ''}>
+          <div className="weekend-day-top"><span>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>{weekend.bestDay === d.date && <em>Better pick</em>}</div>
+          <div className="weekend-day-main"><Icon kind={d.icon} /><strong>{temp(d.hiF, s.units)}</strong><span>high</span></div>
+          <p>{d.pop == null ? 'Rain chance unavailable' : `${d.pop}% precipitation chance`}<br />{d.windMph == null ? 'Wind unavailable' : `${d.windMph} mph wind`}</p>
           <small>{d.source ? `Forecast: ${d.source}` : 'Forecast source unavailable'}</small>
         </article>)}</div>
-        {!!weekend.windows.length && <div className="weekend-windows" aria-label="Suggested outdoor windows">{weekend.windows.map((window, i) => <div className="weekend-window-card" key={window.start}>
+        <div className="weekend-section-heading"><span>02 / THE TIMING</span><strong>Outdoor timing</strong></div>
+        {!!weekend.windows.length && <div className="weekend-windows" aria-label="Suggested outdoor windows">{weekend.windows.map((window, i) => <div className={`weekend-window-card${i === 0 ? ' primary' : ''}`} key={window.start}>
           <span>{i === 0 ? 'BEST FORECAST WINDOW' : 'BACKUP WINDOW'}</span>
-          <strong>{weekendDay(window.date)} · {windowTime(window.start)}–{windowTime(window.end)}</strong>
-          <p>Rain chance {spanText(window.rainPct.min, window.rainPct.max, n => `${n}%`)} per hour · Wind {spanText(window.windMph.min, window.windMph.max, n => `${n} mph`)} · Temperature {spanText(window.tempF.min, window.tempF.max, n => temp(n, s.units))}</p>
+          <strong>{weekendDay(window.date)} <b>·</b> {windowTime(window.start)}–{windowTime(window.end)}</strong>
+          <div className="weekend-window-stats"><div><small>RAIN CHANCE / HOUR</small><b>{spanText(window.rainPct.min, window.rainPct.max, n => `${n}%`)}</b></div><div><small>WIND</small><b>{spanText(window.windMph.min, window.windMph.max, n => `${n} mph`)}</b></div><div><small>TEMPERATURE</small><b>{spanText(window.tempF.min, window.tempF.max, n => temp(n, s.units))}</b></div></div>
         </div>)}</div>}
         {weekend.windows.length === 1 && <p className="weekend-window">No separate backup window meets the same checks in the available hourly forecast.</p>}
         {!weekend.windows.length && <p className="weekend-window">{weekend.hasHourly ? 'No three-hour window clears the rain, wind, temperature, thunderstorm, and current alert checks.' : 'No three-hour hourly stretch is available for this weekend yet.'}</p>}
         <div className="weekend-context">
+          <p>Based on forecast rain, wind, and temperature. A chance of precipitation does not guarantee a dry hour.</p>
           <p>{coverageThrough ? `Hourly detail available through ${coverageThrough}.` : 'Hourly timing is not available for this weekend; the day cards use the daily forecast.'}{weekend.coverage.missingRainHours > 0 ? ` ${weekend.coverage.missingRainHours} weekend hour${weekend.coverage.missingRainHours === 1 ? ' has' : 's have'} an unavailable or differently defined rain chance.` : ''}</p>
           <p>{weather.updatedAt ? `Latest forecast data fetched ${weather.updatedAt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: f.timeZone })} at ${clock(weather.updatedAt, f.timeZone)}.` : 'Forecast update time unavailable.'}{weather.staleSince ? ' This forecast may be out of date.' : ''}</p>
           {activeAlerts.length > 0 ? <div className="weekend-alerts"><strong>{weather.alertFeed.status === 'fresh' ? 'Current NWS alerts' : 'Last known NWS alerts'}</strong>{activeAlerts.map(a => <button type="button" key={a.id} onClick={() => nav('alertDetail', { alertId: a.id })}>{a.title}{a.until ? ` · ${a.until}` : ''}</button>)}<small>Review official alerts before outdoor plans.</small></div> : weather.alertFeed.status !== 'fresh' && <p>Alert status is {weather.alertFeed.status === 'unsupported' ? 'unavailable for this location' : 'unavailable or out of date'}. Check official warnings before outdoor plans.</p>}
