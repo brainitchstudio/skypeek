@@ -5,7 +5,7 @@ import type { Units } from './format';
 import type { Place } from './types';
 import { loadSettings, saveSettings } from './settingsPersistence';
 
-export type Screen = 'today' | 'hourly' | 'days' | 'radar' | 'alerts' | 'alertDetail' | 'settings';
+export type Screen = 'today' | 'hourly' | 'days' | 'radar' | 'alerts' | 'alertDetail' | 'guide' | 'settings';
 export type SettingsTab = 'general' | 'alerts' | 'locations' | 'radar' | 'data';
 
 export const DEFAULTS = {

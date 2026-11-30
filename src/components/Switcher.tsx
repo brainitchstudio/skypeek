@@ -1,11 +1,11 @@
-import { CalendarDays, ChartNoAxesColumn, Radar, Settings, Sun, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, ChartNoAxesColumn, Radar, Settings, Sun, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { PlaceMenu } from './PlaceMenu';
 import type { Screen } from '@/lib/settings';
 import type { Place } from '@/lib/types';
 
 export const NAV_ITEMS: [Exclude<Screen, 'alertDetail'>, string, LucideIcon][] = [
   ['today', 'Today', Sun], ['hourly', 'Hourly', ChartNoAxesColumn], ['days', 'Look Ahead', CalendarDays],
-  ['radar', 'Radar', Radar], ['alerts', 'Alerts', TriangleAlert], ['settings', 'Settings', Settings],
+  ['radar', 'Radar', Radar], ['alerts', 'Alerts', TriangleAlert], ['guide', 'How it works', BookOpen], ['settings', 'Settings', Settings],
 ];
 
 export function Switcher({ active, badge, onSelect, place }: {

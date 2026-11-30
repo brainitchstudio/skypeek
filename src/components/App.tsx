@@ -17,6 +17,7 @@ import { useForecastChanges } from '@/lib/forecastChanges';
 import { AlertDetailScreen, AlertsScreen } from '@/screens/Alerts';
 import { DaysScreen } from '@/screens/Days';
 import { HourlyScreen } from '@/screens/Hourly';
+import { GuideScreen } from '@/screens/Guide';
 import { SettingsScreen } from '@/screens/Settings';
 import { TodayScreen } from '@/screens/Today';
 import { LocationProvider, useLocation } from './LocationPicker';
@@ -62,7 +63,7 @@ function Shell() {
 
   const [direction, setDirection] = useState(1);
   const nav = (screen: Screen, extra?: Partial<typeof s>) => {
-    const order: Screen[] = ['today', 'hourly', 'days', 'radar', 'alerts', 'alertDetail', 'settings'];
+    const order: Screen[] = ['today', 'hourly', 'days', 'radar', 'alerts', 'alertDetail', 'guide', 'settings'];
     if (screen !== s.screen) setDirection(order.indexOf(screen) >= order.indexOf(s.screen) ? 1 : -1);
     set({ screen, ...extra });
   };
@@ -109,6 +110,7 @@ function Shell() {
       {s.screen === 'radar' && <RadarScreen {...common} />}
       {s.screen === 'alerts' && <AlertsScreen {...common} />}
       {s.screen === 'alertDetail' && <AlertDetailScreen {...common} />}
+      {s.screen === 'guide' && <GuideScreen {...common} />}
       {s.screen === 'settings' && <SettingsScreen {...common} gpsError={gpsError} onReplayTour={startTour} onShowWhatsNew={() => setIntro('release')} />}
       <div className="switcher-wrap">
         <Switcher

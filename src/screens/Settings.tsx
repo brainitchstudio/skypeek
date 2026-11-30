@@ -35,7 +35,7 @@ const CREDITS: [string, string, string][] = [
 
 const TABS: [SettingsTab, string][] = [['general', 'General'], ['alerts', 'Alerts'], ['locations', 'Locations'], ['radar', 'Radar'], ['data', 'Connections']];
 
-export function SettingsScreen({ weather, place, gpsError, onReplayTour, onShowWhatsNew }: ScreenProps & {
+export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, onShowWhatsNew }: ScreenProps & {
   gpsError: string | null;
   onReplayTour: () => void;
   onShowWhatsNew: () => void;
@@ -74,6 +74,7 @@ export function SettingsScreen({ weather, place, gpsError, onReplayTour, onShowW
         </div>
         <div className="field">
           <Label>SkyPeek guide</Label>
+          <button type="button" className="link" onClick={() => nav('guide')}>How SkyPeek works</button>
           <button type="button" className="link" onClick={onReplayTour}>Replay welcome tour</button>
           <button type="button" className="link quiet" onClick={onShowWhatsNew}>What’s new</button>
           <a className="link quiet" href="/privacy" target="_blank" rel="noreferrer">Privacy and device data</a>
