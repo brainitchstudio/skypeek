@@ -1,9 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Pending, StaleNote, type ScreenProps } from './shared';
 import { LookAheadDetails } from './LookAheadDetails';
 import { Icon } from '@/components/ui';
 import { TodayBackground } from '@/components/TodayBackground';
+import { ChristmasDecor } from '@/components/ChristmasDecor';
+import { isChristmasSeason } from '@/lib/christmasMode';
 import { dailyOutlook } from '@/lib/forecast';
 import { clock, COLORS, temp } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
@@ -42,6 +44,11 @@ function useDayPanes(start: number) {
 export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenProps, 'weather' | 'nav' | 'place'> & { forecastChange: ReturnType<typeof useForecastChanges> }) {
   const { s, set } = useSettings();
   const [tab, setTab] = useState<'weekend' | 'ten-day'>('weekend');
+  const [clockNow, setClockNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const f = weather.forecast;
   const days = f?.days ?? [];
   const weekend = useMemo(() => f ? weekendPlan(f.days, f.hours, f.timeZone, new Date(), weather.alerts) : null, [f, weather.alerts]);
@@ -82,7 +89,7 @@ export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenP
 
   return (
     <div className={`screen days look-ahead${tab === 'weekend' ? ' look-ahead-weekend' : ''}`}>
-      <div className="look-ahead-scene"><TodayBackground scene={scene} /></div>
+      <div className="look-ahead-scene"><TodayBackground scene={scene} />{s.christmasMode && isChristmasSeason(clockNow) && <ChristmasDecor />}</div>
       <div className="days-head">
         <h1 className="title">Look Ahead</h1>
         <div className="sub">{tab === 'ten-day' ? dailyOutlook(days, x => temp(x, s.units)) : 'Make a plan for the next weekend.'}</div>

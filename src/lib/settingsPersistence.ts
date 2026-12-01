@@ -58,12 +58,23 @@ export function loadSettings(storage: Reader, defaults: Settings, session?: Read
       merged.verified = { ...merged.verified, ...verified };
     }
   } catch { /* Invalid session credentials are ignored. */ }
+  const allowedTab = ['general', 'alerts', 'locations', 'radar', 'data'];
   return {
     ...merged,
     types: defaults.types.map((value, index) => saved?.types?.[index] ?? value),
     delivery: defaults.delivery.map((value, index) => saved?.delivery?.[index] ?? value),
-    tiers: defaults.tiers.map((value, index) => saved?.tiers?.[index] ?? value),
+    tiers: defaults.tiers.map((value, index) => {
+      const choice = saved?.tiers?.[index] ?? value;
+      return [0, 1, 2].includes(choice) ? choice : value;
+    }),
     screen: 'today',
+    setTab: allowedTab.includes(merged.setTab) ? merged.setTab : defaults.setTab,
+    mode: merged.mode === 'types' || merged.mode === 'tiers' ? merged.mode : defaults.mode,
+    provider: Number.isInteger(merged.provider) && merged.provider >= 0 && merged.provider <= 3 ? merged.provider : defaults.provider,
+    refreshI: Number.isInteger(merged.refreshI) && merged.refreshI >= 0 && merged.refreshI <= 3 ? merged.refreshI : defaults.refreshI,
+    radarSrc: Number.isInteger(merged.radarSrc) && merged.radarSrc >= 0 && merged.radarSrc <= 5 ? merged.radarSrc : defaults.radarSrc,
+    radarForecastHours: [2, 6, 18].includes(merged.radarForecastHours) ? merged.radarForecastHours : defaults.radarForecastHours,
+    units: merged.units === 'F' || merged.units === 'C' ? merged.units : defaults.units,
     basemap: merged.basemap === 2 ? 2 : 0,
     defaultPlace: merged.places.some(place => place.id === merged.defaultPlace)
       ? merged.defaultPlace : merged.places[0].id,

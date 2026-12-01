@@ -22,6 +22,7 @@ describe('browser settings persistence', () => {
     expect(saved.units).toBe('C');
     expect(saved.screen).toBe('today');
     expect(saved.radarForecastHours).toBe(DEFAULTS.radarForecastHours);
+    expect(saved.christmasMode).toBe(true);
     expect(saved.delivery).toEqual([false, ...DEFAULTS.delivery.slice(1)]);
   });
 
@@ -39,6 +40,15 @@ describe('browser settings persistence', () => {
     const loaded = loadSettings(storage({ [SETTINGS_KEY]: JSON.stringify({ places: [home], defaultPlace: home.id, viewingPlace: 'removed' }) }), DEFAULTS);
     expect(loaded.viewingPlace).toBeNull();
     expect(loaded.defaultPlace).toBe(home.id);
+  });
+
+  it('repairs saved choices that no longer match available settings controls', () => {
+    const old = { ...DEFAULTS, setTab: 'removed', mode: 'removed', provider: 99, refreshI: 99, radarSrc: 99, radarForecastHours: 99, units: 'K', tiers: [7, 1, -1] };
+    const loaded = loadSettings(storage({ [SETTINGS_KEY]: JSON.stringify(old) }), DEFAULTS);
+    expect(loaded).toMatchObject({
+      setTab: 'general', mode: 'types', provider: 0, refreshI: 1, radarSrc: 4,
+      radarForecastHours: 6, units: 'F', tiers: [0, 1, 1],
+    });
   });
 
   it('recovers a selected place and preferences from the previous valid save', () => {

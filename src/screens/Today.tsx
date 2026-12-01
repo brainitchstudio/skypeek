@@ -1,13 +1,17 @@
-import { ChevronRight, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Gift, TriangleAlert } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { TodayLocation } from '@/components/LocationPicker';
 import { TodayBackground } from '@/components/TodayBackground';
+import { ChristmasDecor } from '@/components/ChristmasDecor';
 import { Pending, StaleNote, type ScreenProps } from './shared';
 import { Icon } from '@/components/ui';
 import { todaySummary } from '@/lib/forecast';
 import { clock, iconFor, temp, weekdayLong } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import { todayScene } from '@/lib/todayScene';
+import { isChristmasSeason } from '@/lib/christmasMode';
+import { isSantaTrackerOpen, lastVisitedStop } from '@/lib/santaTracker';
+import { useSantaFeed } from '@/lib/useSantaFeed';
 import type { WeatherAlert } from '@/lib/types';
 import { PROVIDER_NAMES, type NowConditions } from '@/weather/service';
 
@@ -17,6 +21,23 @@ function nowNote(c: NowConditions, tz: string): string {
   if (c.kind === 'observation') return `Observed at ${c.stationId}, ${Math.round((c.distanceKm ?? 0) * 0.621)} mi away · ${at}`;
   if (c.kind === 'analysis') return `Estimated from ${c.sources.map(p => PROVIDER_NAMES[p]).join(', ')} · ${at}`;
   return 'Forecast for this hour';
+}
+
+function TodaySantaAlert({ nav, clockNow }: { nav: ScreenProps['nav']; clockNow: Date }) {
+  const { feed, live, now } = useSantaFeed(isSantaTrackerOpen(clockNow));
+  if (!live || !feed) return null;
+  const stop = lastVisitedStop(feed, now);
+  const stopName = stop ? `${stop.city}${stop.region ? `, ${stop.region}` : ''}` : null;
+
+  return <button type="button" className="today-santa-alert" onClick={() => nav('santa')}>
+    <span className="today-santa-alert-icon" aria-hidden="true"><Gift size={22} strokeWidth={1.8} /></span>
+    <span className="today-santa-alert-copy">
+      <span className="today-santa-alert-label"><i />SANTA TRACKER / LIVE</span>
+      <strong>Santa is on the move</strong>
+      <span>{stopName ? `Last stop: ${stopName}` : 'His latest reported position is ready to explore.'}</span>
+    </span>
+    <span className="today-santa-alert-link">See where he is now <ArrowUpRight size={17} aria-hidden /></span>
+  </button>;
 }
 
 export function TodayScreen({ weather, nav, banner, onHour }: ScreenProps & { banner?: WeatherAlert; onHour: (i: number) => void }) {
@@ -37,10 +58,12 @@ export function TodayScreen({ weather, nav, banner, onHour }: ScreenProps & { ba
     !current || current.kind === 'forecast', now.isDaytime);
   const note = current && nowNote(current, f.timeZone);
   const mixed = now.agreement === 'low' ? 'Forecast sources disagree on the next few hours.' : null;
+  const christmas = s.christmasMode && isChristmasSeason(clockNow);
 
   return (
-    <div className={`screen today today-${scene.time}`} data-weather={scene.weather}>
+    <div className={`screen today today-${scene.time}${christmas ? ' today-christmas' : ''}`} data-weather={scene.weather}>
       <TodayBackground scene={scene} />
+      {christmas && <ChristmasDecor night={scene.time === 'night'} />}
       {mixed && <div className="live-note">{mixed}</div>}
       <StaleNote weather={weather} />
       {banner && (
@@ -48,6 +71,7 @@ export function TodayScreen({ weather, nav, banner, onHour }: ScreenProps & { ba
           <TriangleAlert size={16} aria-hidden /><span>{banner.title}{banner.until && ` · ${banner.until}`}</span><ChevronRight size={16} aria-hidden />
         </button>
       )}
+      <TodaySantaAlert nav={nav} clockNow={clockNow} />
       <div className="today-hero">
         <div className="today-temp">{temp(current?.tempF ?? now.tempF, s.units)}</div>
         <TodayLocation weekday={weekday} />

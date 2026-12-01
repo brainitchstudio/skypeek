@@ -14,6 +14,7 @@ import type { Weather } from '@/lib/useWeather';
 import { BUCKETS, COLLECTING_DAYS, type ReportSource, type Stat } from '@/weather/accuracy';
 import type { SafeguardEvent } from '@/weather/safeguards';
 import { accuracyExport, accuracyReport, PROVIDER_NAMES, safeguardLog } from '@/weather/service';
+import { FORECAST_HOURS } from '@/radar/hrrr';
 
 const CREDITS: [string, string, string][] = [
   ['Forecasts and alerts', 'National Weather Service, NOAA', 'https://www.weather.gov'],
@@ -26,6 +27,7 @@ const CREDITS: [string, string, string][] = [
   ['County lines', 'US Census Bureau', 'https://www.census.gov'],
   ['Satellite imagery', 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community', 'https://goto.arcgisonline.com/maps/World_Imagery'],
   ['NOAA radar', 'NOAA / NWS', 'https://opengeo.ncep.noaa.gov/geoserver/www/index.html'],
+  ['Simulated radar outlook', 'NOAA HRRR', 'https://rapidrefresh.noaa.gov/hrrr/'],
   ['Radar', '© RainViewer', 'https://www.rainviewer.com'],
   ['Storm tracks', 'NWS NEXRAD via Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu'],
   ['Lightning', 'NOAA nowCOAST', 'https://nowcoast.noaa.gov'],
@@ -48,7 +50,7 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
           <h1 className="title small">Settings</h1>
 
         </div>
-        <p className="settings-intro">Make SkyPeek feel at home. Your preferences are saved automatically on this device.</p>
+        <p className="settings-intro">Preferences are saved in this browser. API keys are kept for this session unless you choose to remember them.</p>
         <div className="tabs" aria-label="Settings sections">
           {TABS.map(([k, label]) => (
             <button type="button" key={k} aria-current={s.setTab === k ? 'page' : undefined} className={s.setTab === k ? 'on' : ''} onClick={() => set({ setTab: k })}>{label}</button>
@@ -56,7 +58,7 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
         </div>
       </div>
       <SettingsPages section={s.setTab + s.mode}>
-        {s.setTab === 'alerts' && <><div className="settings-mode"><div><h2>Alert preferences</h2><p className="help">Choose how alerts are filtered. Delivery preferences apply to either mode.</p></div><Segmented value={s.mode} onChange={mode => set({ mode })} options={[["types", "By type"], ["tiers", "By severity"]]} /></div><ByType placeName={place.name} /></>}
+        {s.setTab === 'alerts' && <><div className="settings-mode"><div><h2>Alert preferences</h2><p className="help">Choose which NWS alerts get a banner or notification. Delivery switches apply to both modes.</p></div><Segmented value={s.mode} onChange={mode => set({ mode })} options={[["types", "By type"], ["tiers", "By severity"]]} /></div><ByType placeName={place.name} /></>}
         {s.setTab === 'general' && <div className="settings-panel"><h2>Forecast preferences</h2><p className="lead">Choose your temperature units and how often forecasts update.</p>        <div className="field">
           <Label>Refresh every</Label>
           <Segmented value={s.refreshI} onChange={refreshI => set({ refreshI })} options={REFRESH_OPTIONS.map(([l], i) => [i, l])} className="start" />
@@ -73,7 +75,13 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
           <ToggleRow on={s.showForecastChanges} onClick={() => set({ showForecastChanges: !s.showForecastChanges })}><span className="row-name">What changed?</span></ToggleRow>
         </div>
         <div className="field">
-          <Label>SkyPeek guide</Label>
+          <Label>Appearance</Label>
+          <ToggleRow on={s.christmasMode} onClick={() => set({ christmasMode: !s.christmasMode })}>
+            <span className="row-stack"><span className="row-name">Christmas mode</span><span className="row-note">A decorated tree, presents, garland, and lights from the day after Thanksgiving through December 25.</span></span>
+          </ToggleRow>
+        </div>
+        <div className="field">
+          <Label>Help and privacy</Label>
           <button type="button" className="link" onClick={() => nav('guide')}>How SkyPeek works</button>
           <button type="button" className="link" onClick={onReplayTour}>Replay welcome tour</button>
           <button type="button" className="link quiet" onClick={onShowWhatsNew}>What’s new</button>
@@ -99,25 +107,31 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
 
 function ByType({ placeName }: { placeName: string }) {
   const { s, set } = useSettings();
+  const [notificationNote, setNotificationNote] = useState('');
   const flip = (key: 'types' | 'delivery', i: number) => set(c => ({ [key]: c[key].map((v, j) => (j === i ? !v : v)) }));
 
   const setNotify = async () => {
-    if (s.delivery[1]) return flip('delivery', 1);
-    if (!('Notification' in window)) return;
-    if ((await Notification.requestPermission()) === 'granted') flip('delivery', 1);
+    if (s.delivery[1]) { setNotificationNote(''); return flip('delivery', 1); }
+    if (!('Notification' in window)) { setNotificationNote('This browser does not support notifications.'); return; }
+    try {
+      if ((await Notification.requestPermission()) === 'granted') { setNotificationNote(''); flip('delivery', 1); }
+      else setNotificationNote('Notifications are blocked. Allow them in your browser settings to turn this on.');
+    } catch { setNotificationNote('Could not request notification permission from this browser.'); }
   };
 
   return (
     <div className="split">
       <div className="side">
-        <p className="lead">Choose which National Weather Service alerts reach you for {placeName}.</p>
+        <p className="lead">Choose how SkyPeek handles National Weather Service alerts for {placeName}. Alerts remain visible on the Alerts screen even when delivery is off.</p>
         <div className="group">
           <Label>Delivery</Label>
-          {['In-app banner', 'System notification', 'Sound'].map((name, i) => (
+          {['Today banner', 'Browser notification', 'Sound'].map((name, i) => (
             <ToggleRow key={name} on={s.delivery[i]} onClick={() => (i === 1 ? void setNotify() : flip('delivery', i))}>
               <span className="row-name">{name}</span>
             </ToggleRow>
           ))}
+          {notificationNote && <p className="error-note" role="status">{notificationNote}</p>}
+          <p className="help">Browser notifications and sound are sent for new alerts while SkyPeek is open. Your browser may block sound until you interact with the page.{s.mode === 'types' ? ' Alert types not listed here remain eligible.' : ' Statements use the advisories and statements setting.'}</p>
         </div>
       </div>
       <div className="wide">
@@ -136,14 +150,14 @@ function ByType({ placeName }: { placeName: string }) {
 const TIERS: [string, string, string, string[]][] = [
   ['Warnings', COLORS.red, 'Hazardous weather is happening or imminent.', ['Tornado', 'Severe Thunderstorm', 'Flash Flood', 'Winter Storm']],
   ['Watches', COLORS.orange, 'Conditions are favorable for hazardous weather.', ['Tornado', 'Severe Thunderstorm', 'Flood']],
-  ['Advisories', COLORS.yellow, 'Less serious conditions that may cause inconvenience.', ['Wind', 'Heat', 'Dense Fog', 'Coastal Flood']],
+  ['Advisories & statements', COLORS.yellow, 'Advisories and statements share this delivery setting.', ['Wind', 'Heat', 'Dense Fog', 'Coastal Flood']],
 ];
 
 function ByTier() {
   const { s, set } = useSettings();
   return (
     <div className="tier-settings">
-      <p className="lead narrow">Set how each level of National Weather Service alert reaches you.</p>
+      <p className="lead narrow">Set how each level of National Weather Service alert reaches you. Examples below each level are not a complete list.</p>
       <div className="tier-grid">
         {TIERS.map(([name, color, desc, list], ti) => (
           <div className="tier" key={name}>
@@ -333,30 +347,36 @@ function SafeguardPanel({ place }: { place: Place }) {
 function DataSource({ weather, place }: { weather: Weather; place: Place }) {
   const { s, set } = useSettings();
   const [show, setShow] = useState(false);
-  const [testing, setTesting] = useState(false);
+  const [testingProvider, setTestingProvider] = useState<number | null>(null);
   const [bad, setBad] = useState('');
-  const P = s.provider, prov = PROVIDERS[P];
+  const testId = useRef(0);
+  const P = PROVIDERS[s.provider] ? s.provider : 0, prov = PROVIDERS[P];
   const key = s.keys[P] ?? '';
   const verified = !!s.verified[P];
   const role = weather.sources.find(x => x.name === prov.name);
+  const testing = testingProvider === P;
 
   const test = async () => {
-    if (!key.trim()) { setBad('Enter a key first'); return; }
-    setTesting(true); setBad('');
+    const testedKey = key.trim();
+    if (!testedKey) { setBad('Enter a key first.'); return; }
+    const attempt = ++testId.current;
+    setTestingProvider(P); setBad('');
     try {
-      await getLiveConditions(P, key.trim(), place);
-      set(c => ({ verified: { ...c.verified, [P]: true } }));
+      await getLiveConditions(P, testedKey, place);
+      if (attempt === testId.current) set(c => c.keys[P]?.trim() === testedKey ? { verified: { ...c.verified, [P]: true } } : {});
     } catch (e) {
-      set(c => ({ verified: { ...c.verified, [P]: false } }));
-      setBad((e as Error).message);
+      if (attempt === testId.current) {
+        set(c => ({ verified: { ...c.verified, [P]: false } }));
+        setBad((e as Error).message);
+      }
     } finally {
-      setTesting(false);
+      if (attempt === testId.current) setTestingProvider(null);
     }
   };
 
   const [dot, fg, status] = testing ? ['#bdbdb8', '#555', 'Testing…']
     : bad ? [COLORS.red, '#b3261e', bad]
-    : !prov.needsKey ? [COLORS.green, '#333', 'Connected']
+    : !prov.needsKey ? role?.role === 'Not available here' ? [COLORS.red, '#b3261e', 'NWS forecasts are available for U.S. locations only'] : [COLORS.green, '#333', 'No key required']
     : verified ? [role && !role.healthy ? COLORS.red : COLORS.green, role && !role.healthy ? '#b3261e' : '#333', role ? `${role.healthy ? 'Connected' : 'Problem'} · ${role.note}` : 'Connected']
     : ['#cfcfca', '#888', 'Not tested'];
 
@@ -364,7 +384,7 @@ function DataSource({ weather, place }: { weather: Weather; place: Place }) {
   return (
     <div className="split">
       <div className="side">
-        <p className="lead">Alerts come only from the National Weather Service. Forecasts start from NWS, with days 8–10 from Open-Meteo. Connected keys act as challengers: they’re checked now and then, more often when rain is close or sources disagree. Each displayed forecast value comes from one eligible source.</p>
+        <p className="lead">For U.S. locations, NWS supplies the main forecast and alerts. Open-Meteo extends the outlook past NWS coverage. Connected providers can supply individual forecast values when eligible; selecting one below only opens its connection settings.</p>
         <div className="group ruled">
           <Label>Last updated</Label>
           <div className="row-name">{weather.updatedAt ? weather.updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '–'}</div>
@@ -372,10 +392,10 @@ function DataSource({ weather, place }: { weather: Weather; place: Place }) {
       </div>
       <div className="wide gap-lg">
         <div className="field">
-          <Label>Provider</Label>
+          <Label>Manage a source</Label>
           <div className="providers">
             {PROVIDERS.map((p, i) => (
-              <button type="button" key={p.name} className={i === P ? 'on' : ''} onClick={() => { setBad(''); set({ provider: i }); }}>
+              <button type="button" key={p.name} className={i === P ? 'on' : ''} onClick={() => { testId.current++; setTestingProvider(null); setBad(''); setShow(false); set({ provider: i }); }}>
                 <span className="row-stack"><span className="pn">{p.name}</span><span className="row-note">{p.note}</span></span>
                 <i />
               </button>
@@ -388,15 +408,16 @@ function DataSource({ weather, place }: { weather: Weather; place: Place }) {
             <div className="key-row">
               <div className="key-box">
                 <input type={show ? 'text' : 'password'} value={key} placeholder={`Paste your ${prov.name} key`} aria-label={`${prov.name} API key`} autoComplete="off"
-                  onChange={e => { setBad(''); const v = e.target.value; set(c => ({ keys: { ...c.keys, [P]: v }, verified: { ...c.verified, [P]: false } })); }} />
+                  onChange={e => { testId.current++; setTestingProvider(null); setBad(''); const v = e.target.value; set(c => ({ keys: { ...c.keys, [P]: v }, verified: { ...c.verified, [P]: false } })); }} />
                 <button type="button" onClick={() => setShow(x => !x)}>{show ? 'Hide' : 'Show'}</button>
               </div>
-              <button type="button" className="primary" onClick={test}>Test connection</button>
+              <button type="button" className="primary" disabled={testing} onClick={() => void test()}>{testing ? 'Testing…' : 'Test connection'}</button>
             </div>
             <div className="help">{prov.help}</div>
             <ToggleRow on={!!s.rememberKeys[P]} onClick={() => set(c => ({ rememberKeys: { ...c.rememberKeys, [P]: !c.rememberKeys[P] } }))}>Remember this key on this device</ToggleRow>
             <p className="help">By default, keys last for this browser session. Remembered keys remain readable by this site's code and anyone using this browser profile. Existing keys now use session storage unless you choose to remember them.</p>
             <button type="button" className="link" onClick={() => {
+              testId.current++; setTestingProvider(null);
               set(c => ({ keys: Object.fromEntries(Object.entries(c.keys).filter(([id]) => Number(id) !== P)), verified: { ...c.verified, [P]: false } }));
               setBad(''); setShow(false);
             }}>Disconnect and remove key</button>
@@ -443,16 +464,24 @@ function RadarSettings() {
   const { s, set } = useSettings();
   const owOk = !!(s.verified[1] && s.keys[1]), tmOk = !!(s.verified[2] && s.keys[2]);
   const radarBad = (s.radarSrc === 2 && !owOk) || (s.radarSrc === 3 && !tmOk);
-  const radarNote = radarBad ? "Connect and test this provider in Connections first. The map uses simulated imagery until a key is available." : s.radarSrc === 0 ? "Simulated weather for exploring the map. This is not live weather." : "Live precipitation imagery. Availability and detail depend on the provider.";
-  return <div className="settings-panel"><h2>Radar & maps</h2><p className="lead">Choose the map style and precipitation source.</p>        <div className="field">
+  const radarNote = radarBad ? 'This source needs a tested key in Connections. The map shows demo imagery until one is available.'
+    : s.radarSrc === 0 ? 'Demo imagery is simulated weather for exploring the map.'
+    : s.radarSrc === 5 ? 'Uses the NOAA station selected on the radar map, or the nearest station if none was selected. Products include reflectivity and velocity.'
+    : 'Observed precipitation imagery. Availability and detail depend on the source.';
+  return <div className="settings-panel"><h2>Radar & maps</h2><p className="lead">Choose a map background and the imagery shown when radar opens. Layers and station products can be changed on the map.</p>        <div className="field">
           <Label>Radar base map</Label>
           <Segmented value={s.basemap === 2 ? 2 : 0} onChange={basemap => set({ basemap })} options={[[0, 'Flat'], [2, 'Satellite']]} className="start" />
           <div className="help">Map data from OpenStreetMap through OpenFreeMap. Satellite imagery from Esri. No key needed.</div>
         </div>
         <div className="field">
           <Label>Radar imagery</Label>
-          <Segmented value={s.radarSrc} onChange={radarSrc => set({ radarSrc })} options={[[0, 'Simulated'], [1, 'RainViewer'], [2, 'OpenWeather'], [3, 'Tomorrow.io'], [4, 'NOAA national'], [5, 'NOAA station']]} className="start" />
+          <Segmented value={s.radarSrc} onChange={radarSrc => set({ radarSrc })} options={[[4, 'NOAA national'], [5, 'NOAA station'], [1, 'RainViewer'], [2, 'OpenWeather'], [3, 'Tomorrow.io'], [0, 'Demo']]} className="start" />
           <div className="help" style={{ color: radarBad ? '#b3261e' : undefined }}>{radarNote}</div>
+        </div>
+        <div className="field">
+          <Label>Simulated radar outlook</Label>
+          <Segmented value={FORECAST_HOURS.includes(s.radarForecastHours as typeof FORECAST_HOURS[number]) ? s.radarForecastHours : 6} onChange={radarForecastHours => set({ radarForecastHours })} options={FORECAST_HOURS.map(hours => [hours, `${hours} hr`])} className="start" />
+          <div className="help">Sets how far the optional HRRR model frames extend beyond observed radar. The range also appears in radar playback.</div>
         </div>
         <div className="field">
           <Label>Individual lightning reports</Label>
@@ -465,48 +494,9 @@ function RadarSettings() {
 </div>;
 }
 
-/** Fixed-height columns keep settings reachable through explicit pages at any viewport size. */
+/** Each section scrolls as one page so long credits and expanded content remain reachable. */
 function SettingsPages({ children, section }: { children: ReactNode; section: string }) {
   const viewport = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(0);
-  const [pages, setPages] = useState(1);
-  useEffect(() => {
-    const el = viewport.current!, body = content.current!;
-    const measure = () => {
-      const count = Math.max(1, Math.ceil(body.scrollWidth / Math.max(1, el.clientWidth)));
-      setPages(count);
-      setPage(current => {
-        const next = Math.min(current, count - 1);
-        el.scrollLeft = next * el.clientWidth;
-        return next;
-      });
-    };
-    const resize = new ResizeObserver(measure);
-    resize.observe(el);
-    const mutations = new MutationObserver(measure);
-    mutations.observe(body, { childList: true, subtree: true, characterData: true });
-    measure();
-    return () => { resize.disconnect(); mutations.disconnect(); };
-  }, [section]);
-  useEffect(() => { setPage(0); }, [section]);
-  useEffect(() => {
-    const el = viewport.current!;
-    el.scrollLeft = page * el.clientWidth;
-  }, [page, pages]);
-  return <div className="settings-pages">
-    <div className="settings-page-viewport" ref={viewport} onFocusCapture={event => {
-      const el = viewport.current!;
-      const bounds = event.target.getBoundingClientRect();
-      const frame = el.getBoundingClientRect();
-      if (bounds.left < frame.left || bounds.right > frame.right) {
-        setPage(Math.max(0, Math.min(pages - 1, Math.floor((bounds.left - frame.left + el.scrollLeft) / el.clientWidth))));
-      }
-    }}><div className="settings-page-columns" ref={content}>{children}</div></div>
-    <nav className="settings-pagination" aria-label="Settings pages">
-      <button type="button" disabled={page === 0} onClick={() => setPage(p => p - 1)}>← Previous</button>
-      <span aria-live="polite">{page + 1} / {pages}</span>
-      <button type="button" disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)}>Next →</button>
-    </nav>
-  </div>;
+  useEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [section]);
+  return <div className="settings-pages" ref={viewport}>{children}</div>;
 }

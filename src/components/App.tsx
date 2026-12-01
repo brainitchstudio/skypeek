@@ -10,6 +10,7 @@ import { APP_VERSION, compareVersions, RELEASES, unseenReleases } from '@/lib/re
 import { hasChosenLocation, hasCompletedTour, markLocationChosen, markTourComplete, VERSION_KEY } from '@/lib/onboardingState';
 import { BETA_SCENE_COOKIE, parseScene, pickScene, type Scene } from '@/lib/betaScene';
 import { SettingsProvider, useSettings, type Screen } from '@/lib/settings';
+import { isSantaTrackerOpen } from '@/lib/santaTracker';
 import { saveSettings } from '@/lib/settingsPersistence';
 import type { Place } from '@/lib/types';
 import { useAlertDelivery, useWeather } from '@/lib/useWeather';
@@ -19,6 +20,7 @@ import { DaysScreen } from '@/screens/Days';
 import { HourlyScreen } from '@/screens/Hourly';
 import { GuideScreen } from '@/screens/Guide';
 import { SettingsScreen } from '@/screens/Settings';
+import { SantaScreen } from '@/screens/Santa';
 import { TodayScreen } from '@/screens/Today';
 import { LocationProvider, useLocation } from './LocationPicker';
 
@@ -37,6 +39,18 @@ function Shell() {
   const [tourStep, setTourStep] = useState(0);
   const [lastSeenVersion, setLastSeenVersion] = useState<string | null>(null);
   const [scene, setScene] = useState<Scene>({ time: 'afternoon', weather: 'clear' });
+  const [santaOpen, setSantaOpen] = useState(() => isSantaTrackerOpen());
+
+  useEffect(() => {
+    const refresh = () => setSantaOpen(isSantaTrackerOpen());
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!santaOpen && s.screen === 'santa') set({ screen: 'today' });
+  }, [santaOpen, s.screen, set]);
 
   useEffect(() => {
     const sceneCookie = document.cookie.split('; ').find(cookie => cookie.startsWith(`${BETA_SCENE_COOKIE}=`))?.split('=')[1];
@@ -63,7 +77,8 @@ function Shell() {
 
   const [direction, setDirection] = useState(1);
   const nav = (screen: Screen, extra?: Partial<typeof s>) => {
-    const order: Screen[] = ['today', 'hourly', 'days', 'radar', 'alerts', 'alertDetail', 'guide', 'settings'];
+    if (screen === 'santa' && !santaOpen) return;
+    const order: Screen[] = ['today', 'hourly', 'days', 'radar', 'alerts', 'alertDetail', 'santa', 'guide', 'settings'];
     if (screen !== s.screen) setDirection(order.indexOf(screen) >= order.indexOf(s.screen) ? 1 : -1);
     set({ screen, ...extra });
   };
@@ -97,34 +112,38 @@ function Shell() {
   const banner = s.delivery[0] ? weather.alerts.find(a => routeAlert(a.level, a.title, s) !== 'off') : undefined;
   const common = { weather, place, nav };
 
-  const showBrand = ['today', 'hourly', 'days'].includes(s.screen);
+  const visibleScreen = s.screen === 'santa' && !santaOpen ? 'today' : s.screen;
+  const showBrand = ['today', 'hourly', 'days'].includes(visibleScreen);
 
   return (
-    <main className={`app${showBrand ? ' app-branded' : ''}${s.screen === 'today' ? ' app-today' : ''}`} data-direction={direction}>
+    <main className={`app${showBrand ? ' app-branded' : ''}${visibleScreen === 'today' ? ' app-today' : ''}`} data-direction={direction}>
       {showBrand && <header className="app-brand" aria-label="SkyPeek">
         <span aria-hidden="true">SkyPeek</span>
       </header>}
-      {s.screen === 'today' && <TodayScreen {...common} banner={banner} onHour={i => { setHour(i); nav('hourly'); }} />}
-      {s.screen === 'hourly' && <HourlyScreen weather={weather} selected={hour} onSelect={setHour} />}
-      {s.screen === 'days' && <DaysScreen weather={weather} nav={nav} place={place} forecastChange={forecastChange} />}
-      {s.screen === 'radar' && <RadarScreen {...common} />}
-      {s.screen === 'alerts' && <AlertsScreen {...common} />}
-      {s.screen === 'alertDetail' && <AlertDetailScreen {...common} />}
-      {s.screen === 'guide' && <GuideScreen {...common} />}
-      {s.screen === 'settings' && <SettingsScreen {...common} gpsError={gpsError} onReplayTour={startTour} onShowWhatsNew={() => setIntro('release')} />}
+      {visibleScreen === 'today' && <TodayScreen {...common} banner={banner} onHour={i => { setHour(i); nav('hourly'); }} />}
+      {visibleScreen === 'hourly' && <HourlyScreen weather={weather} selected={hour} onSelect={setHour} />}
+      {visibleScreen === 'days' && <DaysScreen weather={weather} nav={nav} place={place} forecastChange={forecastChange} />}
+      {visibleScreen === 'radar' && <RadarScreen {...common} />}
+      {visibleScreen === 'alerts' && <AlertsScreen {...common} />}
+      {visibleScreen === 'alertDetail' && <AlertDetailScreen {...common} />}
+      {visibleScreen === 'santa' && <SantaScreen place={place} />}
+      {visibleScreen === 'guide' && <GuideScreen {...common} />}
+      {visibleScreen === 'settings' && <SettingsScreen {...common} gpsError={gpsError} onReplayTour={startTour} onShowWhatsNew={() => setIntro('release')} />}
       <div className="switcher-wrap">
         <Switcher
-          active={s.screen === 'alertDetail' ? 'alerts' : s.screen}
+          active={visibleScreen === 'alertDetail' ? 'alerts' : visibleScreen}
           badge={weather.alerts.length > 0}
+          santaOpen={santaOpen}
           place={place}
-          onSelect={k => { if (k === 'settings') nav(k, { setTab: 'alerts' }); else nav(k); }}
+          onSelect={k => { if (k === 'settings') nav(k, { setTab: 'general' }); else nav(k); }}
         />
       </div>
       <MobileNav
-        active={s.screen}
+        active={visibleScreen}
         badge={weather.alerts.length > 0}
+        santaOpen={santaOpen}
         place={place}
-        onSelect={k => { if (k === 'settings') nav(k, { setTab: 'alerts' }); else nav(k); }}
+        onSelect={k => { if (k === 'settings') nav(k, { setTab: 'general' }); else nav(k); }}
       />
       {intro === 'location' && <LocationWelcome scene={scene} onChoose={chooseFirstPlace} />}
       {intro === 'tour' && <WelcomeTour scene={scene} step={tourStep} onBack={() => moveTour(tourStep - 1)} onNext={() => moveTour(tourStep + 1)} onSkip={finishTour} />}

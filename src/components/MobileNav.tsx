@@ -5,8 +5,8 @@ import { useLocation } from './LocationPicker';
 import type { Screen } from '@/lib/settings';
 import type { Place } from '@/lib/types';
 
-export function MobileNav({ active, badge, place, onSelect }: {
-  active: Screen; badge: boolean; place: Place; onSelect: (screen: Screen) => void;
+export function MobileNav({ active, badge, place, onSelect, santaOpen }: {
+  active: Screen; badge: boolean; place: Place; onSelect: (screen: Screen) => void; santaOpen: boolean;
 }) {
   const { openPicker } = useLocation();
   const [open, setOpen] = useState(false);
@@ -36,7 +36,7 @@ export function MobileNav({ active, badge, place, onSelect }: {
         <nav className="mobile-nav-panel" aria-label="Mobile main">
           <div className="mobile-nav-heading"><strong>Menu</strong></div>
           <div className="mobile-nav-links">
-            {NAV_ITEMS.map(([screen, label, Glyph], index) => (
+            {NAV_ITEMS.filter(([screen]) => screen !== 'santa' || santaOpen).map(([screen, label, Glyph], index) => (
               <button key={screen} ref={index === 0 ? firstItem : undefined} type="button" className={current === screen ? 'on' : ''}
                 aria-current={current === screen ? 'page' : undefined} onClick={() => { close(); onSelect(screen); }}>
                 <Glyph size={20} aria-hidden /><span>{label}</span>

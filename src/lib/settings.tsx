@@ -5,14 +5,14 @@ import type { Units } from './format';
 import type { Place } from './types';
 import { loadSettings, saveSettings } from './settingsPersistence';
 
-export type Screen = 'today' | 'hourly' | 'days' | 'radar' | 'alerts' | 'alertDetail' | 'guide' | 'settings';
+export type Screen = 'today' | 'hourly' | 'days' | 'radar' | 'alerts' | 'alertDetail' | 'santa' | 'guide' | 'settings';
 export type SettingsTab = 'general' | 'alerts' | 'locations' | 'radar' | 'data';
 
 export const DEFAULTS = {
   screen: 'today' as Screen,
   day: 0,
   alertId: null as string | null,
-  setTab: 'alerts' as SettingsTab,
+  setTab: 'general' as SettingsTab,
   mode: 'types' as 'types' | 'tiers',
   types: [true, true, true, true, true, true, false, true, false],
   delivery: [true, false, false], // banner, system notification, sound
@@ -40,6 +40,7 @@ export const DEFAULTS = {
   showPhotoSky: true,
   showOutdoorHealth: true,
   showForecastChanges: true,
+  christmasMode: true,
 };
 
 export type Settings = typeof DEFAULTS;
