@@ -8,9 +8,11 @@ import { LocationWelcome, TOUR_STEPS, WelcomeTour, WhatsNew } from './Onboarding
 import { routeAlert } from '@/lib/alerts';
 import { APP_VERSION, compareVersions, RELEASES, unseenReleases } from '@/lib/releases';
 import { hasChosenLocation, hasCompletedTour, markLocationChosen, markTourComplete, VERSION_KEY } from '@/lib/onboardingState';
-import { BETA_SCENE_COOKIE, parseScene, pickScene, type Scene } from '@/lib/betaScene';
+import { parseScene, pickScene, type Scene } from '@/lib/betaScene';
 import { SettingsProvider, useSettings, type Screen } from '@/lib/settings';
+import { TelemetryProvider, useTelemetry } from '@/lib/telemetry';
 import { isSantaTrackerOpen } from '@/lib/santaTracker';
+import { isChristmasSeason } from '@/lib/christmasMode';
 import { saveSettings } from '@/lib/settingsPersistence';
 import type { Place } from '@/lib/types';
 import { useAlertDelivery, useWeather } from '@/lib/useWeather';
@@ -30,6 +32,7 @@ const SCENE_KEY = 'sky-peek-onboarding-scene';
 
 function Shell() {
   const { s, set } = useSettings();
+  const { enabled: telemetryEnabled, ready: telemetryReady, track } = useTelemetry();
   const { place, error: gpsError } = useLocation();
   const weather = useWeather(place, s);
   const forecastChange = useForecastChanges(place, weather.forecast, weather.updatedAt, s.showForecastChanges);
@@ -39,12 +42,19 @@ function Shell() {
   const [tourStep, setTourStep] = useState(0);
   const [lastSeenVersion, setLastSeenVersion] = useState<string | null>(null);
   const [scene, setScene] = useState<Scene>({ time: 'afternoon', weather: 'clear' });
-  const [santaOpen, setSantaOpen] = useState(() => isSantaTrackerOpen());
+  const [clockNow, setClockNow] = useState(() => new Date());
+  const santaOpen = isSantaTrackerOpen(clockNow);
 
   useEffect(() => {
-    const refresh = () => setSantaOpen(isSantaTrackerOpen());
-    refresh();
-    const timer = window.setInterval(refresh, 60_000);
+    if (telemetryReady && telemetryEnabled) track({ name: 'app_opened', detail: '' });
+  }, [telemetryReady, telemetryEnabled, track]);
+
+  useEffect(() => {
+    if (telemetryReady && telemetryEnabled) track({ name: 'screen_viewed', detail: s.screen });
+  }, [telemetryReady, telemetryEnabled, s.screen, track]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -53,12 +63,10 @@ function Shell() {
   }, [santaOpen, s.screen, set]);
 
   useEffect(() => {
-    const sceneCookie = document.cookie.split('; ').find(cookie => cookie.startsWith(`${BETA_SCENE_COOKIE}=`))?.split('=')[1];
-    const [cookieTime, cookieWeather] = sceneCookie?.split('.') ?? [];
     let savedScene: string | null = null;
     try { savedScene = sessionStorage.getItem(SCENE_KEY); } catch { /* storage may be disabled */ }
     const [savedTime, savedWeather] = savedScene?.split('.') ?? [];
-    const chosenScene = parseScene(cookieTime, cookieWeather) ?? parseScene(savedTime, savedWeather) ?? pickScene();
+    const chosenScene = parseScene(savedTime, savedWeather) ?? pickScene();
     try { sessionStorage.setItem(SCENE_KEY, `${chosenScene.time}.${chosenScene.weather}`); } catch { /* storage may be disabled */ }
     setScene(chosenScene);
 
@@ -86,14 +94,15 @@ function Shell() {
     try { localStorage.setItem(VERSION_KEY, APP_VERSION); } catch { /* private browsing may block storage */ }
     setLastSeenVersion(APP_VERSION);
   };
-  const finishTour = () => {
+  const finishTour = (outcome: 'completed' | 'skipped') => {
+    track({ name: 'tour_finished', detail: outcome });
     try { markTourComplete(localStorage); } catch { /* private browsing may block storage */ }
     rememberVersion();
     setIntro(null);
     nav('today');
   };
   const moveTour = (next: number) => {
-    if (next >= TOUR_STEPS.length) { finishTour(); return; }
+    if (next >= TOUR_STEPS.length) { finishTour('completed'); return; }
     setTourStep(next);
     nav(TOUR_STEPS[next].screen);
   };
@@ -114,14 +123,15 @@ function Shell() {
 
   const visibleScreen = s.screen === 'santa' && !santaOpen ? 'today' : s.screen;
   const showBrand = ['today', 'hourly', 'days'].includes(visibleScreen);
+  const christmasAmbient = s.christmasMode && isChristmasSeason(clockNow) && visibleScreen !== 'today' && visibleScreen !== 'radar';
 
   return (
-    <main className={`app${showBrand ? ' app-branded' : ''}${visibleScreen === 'today' ? ' app-today' : ''}`} data-direction={direction}>
+    <main className={`app${showBrand ? ' app-branded' : ''}${visibleScreen === 'today' ? ' app-today' : ''}${christmasAmbient ? ' app-christmas-ambient' : ''}`} data-direction={direction}>
       {showBrand && <header className="app-brand" aria-label="SkyPeek">
         <span aria-hidden="true">SkyPeek</span>
       </header>}
       {visibleScreen === 'today' && <TodayScreen {...common} banner={banner} onHour={i => { setHour(i); nav('hourly'); }} />}
-      {visibleScreen === 'hourly' && <HourlyScreen weather={weather} selected={hour} onSelect={setHour} />}
+      {visibleScreen === 'hourly' && <HourlyScreen weather={weather} selected={hour} onSelect={setHour} place={place} forecastChange={forecastChange} />}
       {visibleScreen === 'days' && <DaysScreen weather={weather} nav={nav} place={place} forecastChange={forecastChange} />}
       {visibleScreen === 'radar' && <RadarScreen {...common} />}
       {visibleScreen === 'alerts' && <AlertsScreen {...common} />}
@@ -146,12 +156,12 @@ function Shell() {
         onSelect={k => { if (k === 'settings') nav(k, { setTab: 'general' }); else nav(k); }}
       />
       {intro === 'location' && <LocationWelcome scene={scene} onChoose={chooseFirstPlace} />}
-      {intro === 'tour' && <WelcomeTour scene={scene} step={tourStep} onBack={() => moveTour(tourStep - 1)} onNext={() => moveTour(tourStep + 1)} onSkip={finishTour} />}
+      {intro === 'tour' && <WelcomeTour scene={scene} step={tourStep} onBack={() => moveTour(tourStep - 1)} onNext={() => moveTour(tourStep + 1)} onSkip={() => finishTour('skipped')} />}
       {intro === 'release' && <WhatsNew scene={scene} releases={unseenReleases(lastSeenVersion).length ? unseenReleases(lastSeenVersion) : RELEASES.slice(0, 1)} onClose={closeRelease} />}
     </main>
   );
 }
 
 export default function App() {
-  return <SettingsProvider><LocationProvider><Shell /></LocationProvider></SettingsProvider>;
+  return <TelemetryProvider><SettingsProvider><LocationProvider><Shell /></LocationProvider></SettingsProvider></TelemetryProvider>;
 }

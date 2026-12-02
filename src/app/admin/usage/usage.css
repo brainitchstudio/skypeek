@@ -1,0 +1,6 @@
+.usage-card { width: min(100%, 900px); max-width: 900px; }
+.usage-card h2 { margin-top: 2rem; }
+.usage-table-wrap { max-height: 420px; overflow: auto; }
+.usage-card table { width: 100%; border-collapse: collapse; text-align: left; }
+.usage-card th, .usage-card td { padding: .55rem .7rem; border-bottom: 1px solid currentColor; vertical-align: top; }
+.usage-card th:last-child, .usage-card td:last-child { text-align: right; }

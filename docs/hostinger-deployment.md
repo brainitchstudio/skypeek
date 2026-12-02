@@ -1,5 +1,7 @@
 # Hostinger deployment
 
+> Public-link release: the beta-gate directions below describe the earlier deployment and are retained as history. Use [Phase 4 public cutover](phase-4-public-cutover.md) and [current folder installation](shared-hosting-install.md) for the open-access release. Visitor codes and invite generation have been retired; owner passkey enrollment is required before public traffic opens.
+
 > Security update: the session and data behavior below is superseded by the current implementation. Visitor and owner cookies now use revocable server-side sessions in the private data directory. A deployment of this update requires everyone to sign in once again; existing valid access codes remain usable. Visitor sessions are capped at seven days and at invite expiry. Owner sessions have a four-hour maximum, a 15-minute idle timeout, and require authentication within five minutes for invite generation. Sign-out revokes the server session. Provider keys default to browser-session storage unless explicitly remembered. Point-coordinate cache entries now expire after seven days and are capped at 40; archive cleanup runs daily while collecting data. See the deployment requirements below before rollout.
 
 ## Security rollout requirements

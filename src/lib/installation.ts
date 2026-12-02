@@ -14,8 +14,8 @@ const configPath = () => join(configDirectory(), '.sky-peek-config.json');
 const tokenPath = () => join(process.cwd(), '.sky-peek-install-token');
 
 type InstalledConfig = {
-  version: 1;
-  accessHash: string;
+  version: 1 | 2;
+  accessHash?: string;
   sessionSecret: string;
   adminCode: string;
 };
@@ -23,14 +23,15 @@ type InstalledConfig = {
 export function installedConfig(): InstalledConfig | null {
   try {
     const data = JSON.parse(readFileSync(configPath(), 'utf8')) as InstalledConfig;
-    return data.version === 1 && typeof data.accessHash === 'string' &&
+    return (data.version === 2 || (data.version === 1 && typeof data.accessHash === 'string')) &&
       typeof data.sessionSecret === 'string' && typeof data.adminCode === 'string' ? data : null;
   } catch { return null; }
 }
 
 export function isInstalled() {
-  return existsSync(configPath()) || Boolean(process.env.BETA_SESSION_SECRET &&
-    (process.env.BETA_ACCESS_CODE || process.env.BETA_ACCESS_CODE_HASHES));
+  return existsSync(configPath()) || Boolean(process.env.BETA_SESSION_SECRET
+    && (process.env.BETA_ADMIN_CODE || existsSync(join(configDirectory(), '.sky-peek-owner-code'))
+      || existsSync(join(configDirectory(), '.sky-peek-passkey-required'))));
 }
 
 function equal(a: string, b: string) {
@@ -39,11 +40,10 @@ function equal(a: string, b: string) {
   return timingSafeEqual(x, y);
 }
 
-export function install(token: string, accessCode: string, adminCode: string): { ok: boolean; error?: string } {
+export function install(token: string, adminCode: string): { ok: boolean; error?: string } {
   if (isInstalled()) return { ok: false, error: 'Sky Peek is already configured.' };
-  if (token.length > 256 || accessCode.length < 12 || accessCode.length > 128 ||
-      adminCode.length < 20 || adminCode.length > 128 || accessCode === adminCode) {
-    return { ok: false, error: 'Use distinct codes of at least 12 and 20 characters.' };
+  if (token.length > 256 || adminCode.length < 20 || adminCode.length > 512) {
+    return { ok: false, error: 'Use an owner code of at least 20 characters.' };
   }
   let expected: string;
   try { expected = readFileSync(tokenPath(), 'utf8').trim(); }
@@ -51,11 +51,9 @@ export function install(token: string, accessCode: string, adminCode: string): {
   if (!/^[a-f0-9]{64}$/.test(expected) || !equal(token.trim(), expected)) {
     return { ok: false, error: 'The installation token is incorrect.' };
   }
-  const salt = randomBytes(16).toString('hex');
-  const accessHash = `scrypt$${salt}$${scryptSync(accessCode, Buffer.from(salt, 'hex'), 32).toString('hex')}`;
   const adminSalt = randomBytes(16).toString('hex');
   const adminHash = `scrypt$${adminSalt}$${scryptSync(adminCode, Buffer.from(adminSalt, 'hex'), 32).toString('hex')}`;
-  const data: InstalledConfig = { version: 1, accessHash, sessionSecret: randomBytes(32).toString('hex'), adminCode: adminHash };
+  const data: InstalledConfig = { version: 2, sessionSecret: randomBytes(32).toString('hex'), adminCode: adminHash };
   try {
     mkdirSync(configDirectory(), { recursive: true, mode: 0o700 });
     writeFileSync(configPath(), JSON.stringify(data), { flag: 'wx', mode: 0o600 });

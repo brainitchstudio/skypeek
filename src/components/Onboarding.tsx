@@ -39,7 +39,7 @@ function OnboardingFrame({ children, scene, titleId, onCancel, location = false,
   const ref = useModal();
   return <dialog ref={ref} className="onboard-dialog" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onCancel(); }}>
-    <BetaScene time={scene.time} weather={scene.weather} backdropOnly />
+    <BetaScene time={scene.time} weather={scene.weather} />
     <div className={`onboard-panel${location ? ' onboard-location-panel' : ''}${locationSelected ? ' onboard-location-selected-panel' : ''}${tour ? ' onboard-tour-panel' : ''}`}>{children}</div>
   </dialog>;
 }

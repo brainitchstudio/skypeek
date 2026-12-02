@@ -61,9 +61,7 @@ function random(seed: number) {
   };
 }
 
-export function BetaScene({ time, weather, invalid = false, unavailable = false, backdropOnly = false }: {
-  time: Time; weather: Weather; invalid?: boolean; unavailable?: boolean; backdropOnly?: boolean;
-}) {
+export function BetaScene({ time, weather }: { time: Time; weather: Weather }) {
   const p = PALETTES[time];
   const sky = p.sky[weather];
   const light = '#F5F7FC';
@@ -133,20 +131,5 @@ export function BetaScene({ time, weather, invalid = false, unavailable = false,
         <svg className="sp-anim sp-flash sp-bolt" viewBox="0 0 60 140" aria-hidden="true"><path d="M34 0 L6 76 L28 76 L16 140 L56 52 L32 52 L46 0 Z" fill="#FFF3B8" /></svg>
       </>}
     </div>
-    {!backdropOnly && <main className="sp-main">
-      <h1 className="sp-logo">SkyPeek</h1>
-      {unavailable ? <p className="sp-error" role="alert">Beta access is temporarily unavailable.</p> : <>
-        <form action="/api/access" method="post" className="sp-form">
-          <input type="hidden" name="sceneTime" value={time} />
-          <input type="hidden" name="sceneWeather" value={weather} />
-          <label htmlFor="beta-code" className="sp-sr-only">Beta code</label>
-          <input id="beta-code" className="sp-code" name="code" type="password" autoComplete="off" placeholder="Enter code" required maxLength={128} aria-invalid={invalid} aria-describedby={invalid ? 'access-error' : undefined} />
-          <button type="submit" className="sp-enter">Enter <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
-        </form>
-        {invalid && <p id="access-error" className="sp-error" role="alert">That code didn’t work. Check it and try again.</p>}
-        <p className="sp-invite">No code yet? Ask the person who invited you.</p>
-      </>}
-      <p className="sp-learn">Not sure what SkyPeek is? <a href="/info">Learn more <span aria-hidden="true">→</span></a></p>
-    </main>}
   </div>;
 }

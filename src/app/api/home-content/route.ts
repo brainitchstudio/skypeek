@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { betaAdminCookieName, validBetaAdminSession } from '@/lib/betaGate';
+import { betaAdminCookieName } from '@/lib/betaGate';
+import { validOwnerSession } from '@/lib/ownerAuth';
 import { saveHomeContent, validateHomeContent } from '@/lib/homeContent';
 import { boundedJson, bodyErrorStatus } from '@/lib/requestBody';
 
@@ -7,7 +8,10 @@ export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   const headers = { 'Cache-Control': 'no-store' };
-  if (!validBetaAdminSession(request.cookies.get(betaAdminCookieName())?.value)) {
+  let allowed = false;
+  try { allowed = await validOwnerSession(request.cookies.get(betaAdminCookieName())?.value); }
+  catch { return NextResponse.json({ error: 'Owner access is temporarily unavailable.' }, { status: 503, headers }); }
+  if (!allowed) {
     return NextResponse.json({ error: 'Owner sign-in required.' }, { status: 401, headers });
   }
   let sameOrigin = false;

@@ -51,24 +51,24 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). Run `npm test` for the test suite and `npm run build` to check a production build. With no beta variables configured, local development opens without the access gate.
 
-## Deploy a private beta
+## Deploy Sky Peek
 
 For a folder upload on Node capable shared hosting, run `npm run package:shared` on a machine matching the host's OS and CPU architecture and follow [the upload installer guide](docs/shared-hosting-install.md). The package opens a one time browser setup at `/install` after the host starts its Node app. A plain PHP or static hosting folder cannot run this Next.js app.
 
-The beta code gate is at `/`; **Learn more** opens the public information page at `/info`, and a valid code opens the weather app at `/app`. The owner can edit information page text at `/beta-admin/homepage` without a new build. App code changes still require a Next.js build; connect the repository to Hostinger for automatic deploys on push, so there is no need to upload every changed file manually. Hostinger replaces its build folders on deploy, so installer settings and homepage edits live in a private data folder outside those folders.
+The public weather app is at `/app`, with `/` redirecting there after the launch interlock is enabled. The owner backend is at `/admin`; it includes information page editing and opt-in usage summaries. App code changes require a Next.js build. Hostinger replaces its build folders on deploy, so installer settings, owner credentials, and homepage edits live in a private data folder outside those folders.
 
-This public repository contains the source. The app itself uses a server side beta access gate, so deploy it as a **Node.js Web App** with HTTPS and runtime environment variables. A static site upload cannot run its API routes or access gate.
+This public repository contains the source. Deploy it as a **Node.js Web App** with HTTPS, MySQL, and private runtime environment variables. A static site upload cannot run its API routes or owner tools.
 
 | Server only variable | Purpose |
 | --- | --- |
-| `BETA_ACCESS_CODE_HASHES` | Comma-separated salted hashes of shared access codes. Takes priority over `BETA_ACCESS_CODE`. |
-| `BETA_ACCESS_CODE` | Optional plaintext fallback for older deployments; remove it after setting the hash. |
-| `BETA_SESSION_SECRET` | Signs access sessions and generated codes. |
-| `BETA_ADMIN_CODE` | Opens the owner code manager at `/beta-admin`. |
+| `BETA_SESSION_SECRET` | Server-only owner session secret for environment-based installs. |
+| `BETA_ADMIN_CODE` | Legacy bootstrap owner code for environment-based installs, used only until passkey enrollment. |
+| `SKY_PEEK_DATABASE_URL` | MySQL connection for owner passkeys and opt-in usage summaries. |
+| `SKY_PEEK_PUBLIC_LAUNCH` | Set to `1` after passkey enrollment and release checks to open public app routes. |
 
-Set real values in the host dashboard, never in GitHub. The owner page can generate separate access codes valid for 7, 30, or 90 days without a database. Codes are reusable until expiry; there is no per-code revocation or tester account list in this beta.
+Set real values in the host dashboard, never in GitHub. To install an existing high-entropy owner code without placing it in an environment variable, run `npm run owner:code` once in a private terminal on the host. It saves only a verifier. Sign in at `/admin` and enroll a passkey; the code sign-in then closes.
 
-See the [deployment guide](docs/hostinger-deployment.md) for GitHub and Hostinger setup, and the [beta gate notes](docs/beta-code-gate-plan.md) for access behavior and limitations.
+See the [shared hosting install guide](docs/shared-hosting-install.md) and [public cutover checks](docs/phase-4-public-cutover.md) for deployment steps.
 
 ### Publishing an update
 

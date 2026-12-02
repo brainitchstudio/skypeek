@@ -9,7 +9,7 @@ npm run dev
 
 Open http://localhost:3000. `npm test` runs the unit tests and `npm run build` makes a production build.
 
-For GitHub deployment to a Hostinger subdomain, see [Hostinger deployment](docs/hostinger-deployment.md). Use Hostinger's Node.js Web App flow; the live API routes require a server. The beta gate uses server-only environment variables and can [generate expiring codes after deployment](docs/beta-code-gate-plan.md).
+For GitHub deployment to a Hostinger subdomain, see [Phase 4 public cutover](docs/phase-4-public-cutover.md). Use Hostinger's Node.js Web App flow; the live API routes require a server. Public visitors do not need an access code; owner tools use a passkey.
 
 ## Data
 

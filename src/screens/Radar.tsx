@@ -19,6 +19,7 @@ import { useForecastFrames } from '@/radar/useForecastFrames';
 import { getStationStatus, type StationStatus } from '@/radar/status';
 import { RAINVIEWER_SCALE } from '@/radar/imagery';
 import { useSettings } from '@/lib/settings';
+import { useTelemetry } from '@/lib/telemetry';
 import type { WeatherAlert } from '@/lib/types';
 import { countyFipsAt } from '@/lib/warningCounties';
 import { usePointCheck, useStormObjects, type CheckSource } from '@/radar/usePointCheck';
@@ -41,6 +42,7 @@ type Notice = { key: string; text: string; tone?: 'err' | 'good' };
 
 export function RadarScreen({ weather, place, nav }: ScreenProps) {
   const { s, set } = useSettings();
+  const { enabled: telemetryEnabled, track } = useTelemetry();
   const basemap = s.basemap === 2 ? 2 : 0;
   const el = useRef<HTMLDivElement>(null);
   const ctrl = useRef<RadarController | null>(null);
@@ -337,6 +339,14 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
   }, [fromCell, feed]);
   const prompt = stormMode ? checkPrompt({ picking: pickingStorm, hasSpot: !!check?.spot, failed: stormObjects.failed, loaded: !!feed || stormObjects.failed, count: feed?.storms.length ?? 0, noOutline: !!check?.noOutline, track: pointCheck.storm }) : null;
   const canCheck = !simulated && !view.historical && !view.forecast && view.latest >= 0;
+  const spotcheckAvailableLogged = useRef(false);
+  useEffect(() => {
+    if (!telemetryEnabled) { spotcheckAvailableLogged.current = false; return; }
+    if (canCheck && !spotcheckAvailableLogged.current) {
+      spotcheckAvailableLogged.current = true;
+      track({ name: 'feature_available', detail: 'spotcheck' });
+    }
+  }, [canCheck, telemetryEnabled, track]);
   useEffect(() => { if (!canCheck) setCheck(null); }, [canCheck]);
   const startCheck = (source: CheckSource, found?: { warning?: WeatherAlert }) => { setPick(null); setCheck({ source, ...found, spot: null }); };
   const pickAgain = () => setCheck({ source: { kind: 'pick-storm' }, spot: null });
@@ -445,7 +455,7 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
             {alerts.length > 0 && <span className="count">{alerts.length}</span>}
           </DockTool>
           <DockTool label="Map radar imagery" icon={RadioTower} tone="tool-source" open={dockMenu === 'source'} onClick={() => toggleMenu('source')} />
-          {canCheck && <DockTool label="SpotCheck" icon={MapPin} tone="tool-ruler" toggle on={check !== null} onClick={() => { showMenu(null); if (check) setCheck(null); else startCheck({ kind: 'pick-storm' }); }} />}
+          {canCheck && <DockTool label="SpotCheck" icon={MapPin} tone="tool-ruler" toggle on={check !== null} onClick={() => { showMenu(null); if (check) setCheck(null); else { track({ name: 'feature_used', detail: 'spotcheck' }); startCheck({ kind: 'pick-storm' }); } }} />}
           <button type="button" className="dock-control dock-map-style" aria-label={basemap === 2 ? 'Show flat map' : 'Show satellite imagery'}
             title={basemap === 2 ? 'Show flat map' : 'Show satellite imagery'} onClick={() => set({ basemap: basemap === 2 ? 0 : 2 })}>
             <Map size={21} aria-hidden />

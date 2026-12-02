@@ -11,11 +11,10 @@ export default function InstallPage() {
     <section className="install-card">
       <div className="install-eyebrow">SKY PEEK · SETUP</div>
       <h1>Welcome to Sky Peek</h1>
-      <p>Complete this one time setup to protect your weather app and open the beta.</p>
+      <p>Complete this one time setup to protect the owner tools. Visitors can open the app from its link.</p>
       <ol>
         <li>Keep the installation token from the upload package handy.</li>
-        <li>Choose a shared access code for visitors.</li>
-        <li>Choose a separate owner code for generating invitations.</li>
+        <li>Choose a private owner code to enroll your passkey.</li>
       </ol>
       <InstallForm />
     </section>

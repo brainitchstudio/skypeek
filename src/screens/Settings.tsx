@@ -6,6 +6,7 @@ import { Icon, Label, Segmented, ToggleRow } from '@/components/ui';
 import { ALERT_TYPES } from '@/lib/alerts';
 import { COLORS, iconFor, LEVEL_STYLE, temp, type Units } from '@/lib/format';
 import { REFRESH_OPTIONS, useSettings, type SettingsTab } from '@/lib/settings';
+import { useTelemetry } from '@/lib/telemetry';
 import type { Place } from '@/lib/types';
 import { usePlaceSearch } from '@/lib/usePlaceSearch';
 import { usage } from '@/api/budget';
@@ -43,6 +44,7 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
   onShowWhatsNew: () => void;
 }) {
   const { s, set } = useSettings();
+  const telemetry = useTelemetry();
   return (
     <div className="screen settings">
       <div className="set-head">
@@ -69,7 +71,7 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
         </div>
         <div className="field">
           <Label>Look Ahead details</Label>
-          <p className="help">Choose which extra forecast cards appear in Look Ahead.</p>
+          <p className="help">Choose which details appear in the selected Hourly and 10 Day forecasts.</p>
           <ToggleRow on={s.showPhotoSky} onClick={() => set({ showPhotoSky: !s.showPhotoSky })}><span className="row-name">Photo &amp; sky</span></ToggleRow>
           <ToggleRow on={s.showOutdoorHealth} onClick={() => set({ showOutdoorHealth: !s.showOutdoorHealth })}><span className="row-name">UV &amp; air quality</span></ToggleRow>
           <ToggleRow on={s.showForecastChanges} onClick={() => set({ showForecastChanges: !s.showForecastChanges })}><span className="row-name">What changed?</span></ToggleRow>
@@ -77,25 +79,17 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
         <div className="field">
           <Label>Appearance</Label>
           <ToggleRow on={s.christmasMode} onClick={() => set({ christmasMode: !s.christmasMode })}>
-            <span className="row-stack"><span className="row-name">Christmas mode</span><span className="row-note">A decorated tree, presents, garland, and lights from the day after Thanksgiving through December 25.</span></span>
+            <span className="row-stack"><span className="row-name">Christmas mode</span><span className="row-note">A decorated Today scene and softly glowing backgrounds from the day after Thanksgiving through December 25.</span></span>
           </ToggleRow>
         </div>
         <div className="field">
           <Label>Help and privacy</Label>
+          <ToggleRow on={telemetry.enabled} onClick={() => telemetry.setEnabled(!telemetry.enabled)}><span className="row-stack"><span className="row-name">Share anonymous usage</span><span className="row-note">Off until you choose to turn it on. Sends screen and feature categories to help improve SkyPeek, without places, searches, weather details, or keys. Turn it off anytime.</span></span></ToggleRow>
           <button type="button" className="link" onClick={() => nav('guide')}>How SkyPeek works</button>
           <button type="button" className="link" onClick={onReplayTour}>Replay welcome tour</button>
           <button type="button" className="link quiet" onClick={onShowWhatsNew}>What’s new</button>
           <a className="link quiet" href="/privacy" target="_blank" rel="noreferrer">Privacy and device data</a>
         </div>
-        {process.env.NODE_ENV === 'production' && <div className="field">
-          <Label>Beta access</Label>
-          <button type="button" className="link" onClick={() => {
-            void fetch('/api/access', { method: 'DELETE', headers: { 'x-sky-peek-action': 'logout' } }).then(response => { if (response.ok) window.location.href = '/'; });
-          }}>Leave beta</button>
-          <button type="button" className="link quiet" onClick={() => {
-            void fetch('/api/access?all=1', { method: 'DELETE', headers: { 'x-sky-peek-action': 'logout' } }).then(response => { if (response.ok) window.location.href = '/'; });
-          }}>Sign out every session using this access code</button>
-        </div>}
 </div>}
         {s.setTab === 'radar' && <RadarSettings />}
         {s.setTab === 'locations' && <Locations gpsError={gpsError} />}

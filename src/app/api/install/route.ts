@@ -19,11 +19,11 @@ export async function POST(request: NextRequest) {
   }
   let body: unknown;
   try { body = await boundedJson(request, 2048); } catch (error) { return NextResponse.json({ error: 'Invalid form data.' }, { status: bodyErrorStatus(error), headers: { 'Cache-Control': 'no-store' } }); }
-  if (!body || typeof body !== 'object' || Array.isArray(body) || !('token' in body) || !('accessCode' in body) || !('adminCode' in body)
-    || typeof body.token !== 'string' || typeof body.accessCode !== 'string' || typeof body.adminCode !== 'string') {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !('token' in body) || !('adminCode' in body)
+    || typeof body.token !== 'string' || typeof body.adminCode !== 'string') {
     return NextResponse.json({ error: 'Invalid form data.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
-  const result = install(body.token, body.accessCode, body.adminCode);
+  const result = install(body.token, body.adminCode);
   return NextResponse.json(result.ok ? { ok: true } : { error: result.error }, {
     status: result.ok ? 200 : 400, headers: { 'Cache-Control': 'no-store' },
   });

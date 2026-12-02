@@ -14,18 +14,26 @@
     "package:shared": "SKY_PEEK_STANDALONE_BUILD=1 npm run build && node scripts/package-shared.mjs",
     "start": "next start",
     "test": "vitest run",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:prune": "node scripts/prune-data.mjs",
+    "owner:recover": "node scripts/recover-owner.mjs",
+    "owner:code": "node scripts/set-owner-code.mjs",
+    "release:check": "node scripts/release-preflight.mjs",
     "baseline": "node scripts/accuracy-baseline.mjs"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "lucide-react": "^1.68.0",
     "maplibre-gl": "^6.16.0",
+    "mysql2": "^3.26.0",
     "next": "^16.4.5",
+    "pbf": "^5.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "topojson-client": "^3.1.0",
-    "us-atlas": "^3.0.1",
-    "@mapbox/vector-tile": "^3.0.0",
-    "pbf": "^5.1.2"
+    "us-atlas": "^3.0.1"
   },
   "devDependencies": {
     "@types/geojson": "^7946.0.16",

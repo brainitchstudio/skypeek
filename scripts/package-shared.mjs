@@ -16,6 +16,11 @@ cpSync(join(root, '.next', 'standalone'), output, { recursive: true });
 mkdirSync(join(output, '.next'), { recursive: true });
 cpSync(join(root, '.next', 'static'), join(output, '.next', 'static'), { recursive: true });
 cpSync(join(root, 'public'), join(output, 'public'), { recursive: true });
+mkdirSync(join(output, 'scripts'), { recursive: true });
+for (const script of ['migrate.mjs', 'prune-data.mjs', 'recover-owner.mjs', 'set-owner-code.mjs', 'release-preflight.mjs']) {
+  cpSync(join(root, 'scripts', script), join(output, 'scripts', script));
+}
+cpSync(join(root, 'migrations'), join(output, 'migrations'), { recursive: true });
 const token = randomBytes(32).toString('hex');
 writeFileSync(join(output, '.sky-peek-install-token'), `${token}\n`, { mode: 0o600 });
 writeFileSync(join(output, 'INSTALL.txt'), readFileSync(join(root, 'docs', 'shared-hosting-install.md'), 'utf8'));

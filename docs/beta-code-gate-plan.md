@@ -1,5 +1,7 @@
 # Beta code gate
 
+> Archived: this describes the former visitor code gate. Phase 4 retires it; see [public cutover](phase-4-public-cutover.md).
+
 Status: implemented locally. Production deployment on Hostinger still needs to be completed and checked on the actual domain.
 
 ## Tester access

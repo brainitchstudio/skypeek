@@ -22,7 +22,6 @@ export default function InstallForm() {
   }
   return <form onSubmit={submit} className="install-form">
     <label>Installation token<input name="token" type="password" required minLength={64} autoComplete="off" /></label>
-    <label>Visitor access code<input name="accessCode" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
     <label>Owner code<input name="adminCode" type="password" required minLength={20} maxLength={128} autoComplete="new-password" /></label>
     {error && <p className="install-error" role="alert">{error}</p>}
     <button type="submit" disabled={busy}>{busy ? 'Installing…' : 'Install Sky Peek'}</button>

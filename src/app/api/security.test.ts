@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { POST as access, DELETE as logout } from './access/route';
+import { POST as access, DELETE as oldLogout } from './access/route';
 import { POST as admin } from './beta-admin/route';
 import { POST as homepage } from './home-content/route';
 import { POST as install } from './install/route';
-import { betaCookieName, betaAdminCookieName, issueBetaSession, issueBetaAdminSession, validBetaSession, validBetaAdminSession } from '@/lib/betaGate';
+import { betaAdminCookieName, issueBetaAdminSession, validBetaAdminSession } from '@/lib/betaGate';
 
 vi.mock('@/lib/installation', async original => ({ ...await original<typeof import('@/lib/installation')>(), isInstalled: () => false }));
 const origin = 'https://skypeek.brainitch.studio';
@@ -22,24 +22,20 @@ it('rejects actual oversized streamed bodies on every mutation route, even witho
     method: 'POST', headers: { origin, 'content-type': type, ...(cookie ? { cookie } : {}) },
     body: new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('x'.repeat(9000))); controller.close(); } }), duplex: 'half',
   } as ConstructorParameters<typeof NextRequest>[1]);
-  expect((await access(oversized('/api/access', 'application/x-www-form-urlencoded'))).status).toBe(413);
+  expect((await access()).status).toBe(410);
   expect((await admin(oversized('/api/beta-admin', 'application/x-www-form-urlencoded'))).status).toBe(413);
-  expect((await admin(oversized('/api/beta-admin', 'application/json', ownerCookie))).status).toBe(413);
+  expect((await admin(oversized('/api/beta-admin', 'application/json', ownerCookie))).status).toBe(410);
   expect((await homepage(oversized('/api/home-content', 'application/json', ownerCookie))).status).toBe(413);
   expect((await install(oversized('/api/install', 'application/json'))).status).toBe(413);
 });
 
-it.each(['null', '[]', '1', '{"token":{},"accessCode":[],"adminCode":true}'])('returns a controlled error for installer input %s', async body => {
+it.each(['null', '[]', '1', '{"token":{},"adminCode":true}'])('returns a controlled error for installer input %s', async body => {
   const response = await install(new NextRequest(origin + '/api/install', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body }));
   expect(response.status).toBe(400);
 });
 
-it('revokes visitor and owner cookie copies through the actual logout endpoints', async () => {
-  const token = issueBetaSession();
-  expect((await logout(new NextRequest(origin + '/api/access', { method: 'DELETE', headers: { cookie: `${betaCookieName()}=${token}` } }))).status).toBe(403);
-  expect(validBetaSession(token)).toBe(true);
-  expect((await logout(new NextRequest(origin + '/api/access', { method: 'DELETE', headers: { cookie: `${betaCookieName()}=${token}`, 'x-sky-peek-action': 'logout' } }))).status).toBe(200);
-  expect(validBetaSession(token)).toBe(false);
+it('retires visitor logout and revokes owner cookie copies', async () => {
+  expect((await oldLogout()).status).toBe(410);
   const owner = issueBetaAdminSession();
   expect((await admin(new NextRequest(origin + '/api/beta-admin', { method: 'POST', headers: { origin, cookie: `${betaAdminCookieName()}=${owner}` }, body: new URLSearchParams({ intent: 'logout' }) }))).status).toBe(303);
   expect(validBetaAdminSession(owner)).toBe(false);

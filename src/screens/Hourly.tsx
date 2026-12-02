@@ -4,11 +4,20 @@ import { hourlyOutlook, hourlySlots } from '@/lib/forecast';
 import { clock, dateKey, temp, weekdayShort } from '@/lib/format';
 import { Fragment, useEffect, useRef } from 'react';
 import { useSettings } from '@/lib/settings';
+import { useTelemetry } from '@/lib/telemetry';
+import { useOutdoorDetails } from '@/lib/outdoorDetails';
+import type { useForecastChanges } from '@/lib/forecastChanges';
+import type { Place } from '@/lib/types';
+import { ForecastInsights } from './ForecastInsights';
 import type { Weather } from '@/lib/useWeather';
 
-export function HourlyScreen({ weather, selected, onSelect }: { weather: Weather; selected: number | null; onSelect: (i: number) => void }) {
+export function HourlyScreen({ weather, selected, onSelect, place, forecastChange }: { weather: Weather; selected: number | null; onSelect: (i: number) => void; place: Place; forecastChange: ReturnType<typeof useForecastChanges> }) {
   const { s } = useSettings();
+  const { track } = useTelemetry();
   const f = weather.forecast;
+  const selectedHour = f?.hours[Math.min(selected ?? 0, Math.max(0, f.hours.length - 1))];
+  const date = selectedHour && f ? dateKey(new Date(selectedHour.start), f.timeZone) : '';
+  const outdoor = useOutdoorDetails(place, date, !!selectedHour && s.showPhotoSky, !!selectedHour && s.showOutdoorHealth);
   const selectedHourRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (window.matchMedia('(max-width: 700px)').matches) {
@@ -45,7 +54,7 @@ export function HourlyScreen({ weather, selected, onSelect }: { weather: Weather
               <div className="day">{newDay ? dayName : ''}</div><div className="time">{label(start)}</div>
               <div className="missing-message">Forecast unavailable</div>
             </div> :
-            <button type="button" ref={i === sel ? selectedHourRef : undefined} onClick={() => onSelect(i)} aria-pressed={i === sel}
+            <button type="button" ref={i === sel ? selectedHourRef : undefined} onClick={() => { track({ name: 'feature_used', detail: 'hour_selected' }); onSelect(i); }} aria-pressed={i === sel}
               aria-label={`${dayName} ${i === 0 ? 'now' : label(h.start)}, ${temp(h.tempF, s.units)}, ${h.condition}, rain chance ${h.pop == null ? 'unavailable' : `${h.pop}%`}, wind ${h.windMph == null ? 'unavailable' : `${h.windMph} miles per hour`}${i === sel ? `. ${hourSources(h)}` : ''}`}
               className={`hour${i === sel ? ' sel' : ''}${newDay ? ' new-day' : ''}${i === 0 ? ' now' : ''}`}>
               <div className="day">{i === 0 ? 'Today' : newDay ? dayName : ''}</div>
@@ -61,10 +70,12 @@ export function HourlyScreen({ weather, selected, onSelect }: { weather: Weather
                 <div className="hour-mobile-detail-inner"><strong>{h.condition}</strong><span>{hourSources(h)}</span></div>
               </div>
             </button>}
+            {h && i === sel && <div className="hour-insights-mobile"><ForecastInsights data={outdoor?.data ?? null} loading={!outdoor && (s.showPhotoSky || s.showOutdoorHealth)} timeZone={f.timeZone} settings={s} change={forecastChange} date={date} hour={h.start} /></div>}
             </Fragment>
           );
         })}
       </div>
+      <div className="hour-insights-desktop"><ForecastInsights data={outdoor?.data ?? null} loading={!outdoor && (s.showPhotoSky || s.showOutdoorHealth)} timeZone={f.timeZone} settings={s} change={forecastChange} date={date} hour={hours[sel].start} /></div>
       <div className="provenance">{sel === 0 ? 'Now' : label(hours[sel].start)}: {hourSources(hours[sel])}{hours.some(h => h.popKind) && !hours[sel].popKind ? ' * Not a normal hourly rain chance. Select that hour for details.' : ''}</div>
     </div>
   );

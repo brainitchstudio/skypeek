@@ -1,7 +1,28 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { GET } from './route';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { forecastDateAllowed, GET } from './route';
+import { acquireCapacity, resetCapacity } from '@/lib/serverCapacity';
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => { resetCapacity(); vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-02T12:00:00Z')); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+it('rejects dates outside the forecast horizon before any upstream call', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z');
+  expect(forecastDateAllowed('2026-12-01', now)).toBe(true);
+  expect(forecastDateAllowed('2026-12-18', now)).toBe(true);
+  expect(forecastDateAllowed('2026-12-19', now)).toBe(false);
+  expect(forecastDateAllowed('2025-12-02', now)).toBe(false);
+  expect(forecastDateAllowed('2026-02-30', now)).toBe(false);
+});
+
+it('rejects excess work before contacting a provider', async () => {
+  const releases = Array.from({ length: 4 }, () => acquireCapacity('outdoor'));
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  const response = await GET(new Request('http://localhost/api/outdoor-details?lat=41&lon=-87&date=2026-11-30'));
+  expect(response.status).toBe(429);
+  expect(fetcher).not.toHaveBeenCalled();
+  releases.forEach(release => release?.());
+});
 
 it('returns only provider supplied sun, sky, UV, and AQI values', async () => {
   const fetcher = vi.fn(async (url: string) => Response.json(url.includes('sunrise-sunset')

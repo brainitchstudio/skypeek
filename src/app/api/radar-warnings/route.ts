@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { Geometry, Position } from 'geojson';
 import { countyFipsOf, type NwsAlertFeature } from '@/lib/alerts';
 import { loadWarningCounties, type WarningCounty } from '@/lib/warningCounties';
+import { acquireCapacity, capacityExceeded } from '@/lib/serverCapacity';
 
 export const runtime = 'nodejs';
 
@@ -54,6 +55,8 @@ export async function GET(request: NextRequest) {
   if (values.some(v => !Number.isFinite(v)) || west < -540 || east > 540 || east - west > 360 || south < -90 || north > 90 || west >= east || south >= north) {
     return NextResponse.json({ error: 'Invalid map bounds' }, { status: 400 });
   }
+  const release = acquireCapacity('warnings');
+  if (!release) return capacityExceeded();
   try {
     const response = await fetch('https://api.weather.gov/alerts/active', {
       headers: { accept: 'application/geo+json', 'user-agent': 'SkyPeek radar (weather app)' },
@@ -66,5 +69,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ features: visibleWarnings(data.features, { west, south, east, north }, counties) }, { headers: { 'cache-control': 'public, max-age=30' } });
   } catch {
     return NextResponse.json({ error: 'NWS warnings unavailable' }, { status: 503 });
-  }
+  } finally { release(); }
 }

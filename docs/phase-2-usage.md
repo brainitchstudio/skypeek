@@ -1,0 +1,11 @@
+# Phase 2: opt-in beta usage
+
+Apply `npm run db:migrate` before deploying this code. Migration 002 adds event IDs for retry deduplication and a database-wide ingest budget. It is separate from `next build` and does not alter migration 001. Keep the Phase 1 database URL private in the hosting environment.
+
+Visitors start with sharing off. Settings → General → Share anonymous usage enables fixed screen, feature availability and use, and tour events. The client sends up to 20 events every four seconds. No location, search, weather content, alert text, keys, or free-form properties are accepted by the server. The client generates a random identifier per open tab and random IDs per event; both are discarded from browser memory at opt-out or tab close. Queued events are discarded at opt-out. A request already in flight may finish.
+
+The endpoint accepts only same-origin JSON of at most 4 KiB. It limits each Node process to 200 accepted-origin requests per minute before reading a body, then applies 500 events per UTC minute and 5,000 events per UTC day across all app processes in the database. Above either limit it returns 429 and does not block forecasts. Database failure returns 503 and does not block forecasts. These are collection limits, not visitor rate limits. Monitor hosting request volume before open access in Phase 4.
+
+The owner dashboard is `/beta-admin/usage`; every render checks the revocable owner session. It shows 30 UTC days of aggregate event counts and at most 50 recent event categories. It never displays the temporary identifier. Raw events default to 30 days; daily summaries and operational counters default to 90 days. Set `SKY_PEEK_RAW_EVENT_DAYS` and `SKY_PEEK_SUMMARY_DAYS` to review those periods (allowed 7–365 days), and schedule `npm run db:prune` daily. The prune task also removes old ingest budget windows. Verify the hosting provider's separate access-log retention; that is outside this database.
+
+Local checks: schema and route rejection tests, a real MariaDB ingest/deduplication/ceiling test using an isolated `_test` database, full Vitest suite, TypeScript, and production build. Production migration, owner passkey enrollment, and a live backup/restore remain deployment tasks from Phase 1. The beta visitor gate stays in place until Phase 4.

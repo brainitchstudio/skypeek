@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Pending, StaleNote, type ScreenProps } from './shared';
-import { LookAheadDetails } from './LookAheadDetails';
+import { ForecastInsights } from './ForecastInsights';
 import { Icon } from '@/components/ui';
 import { TodayBackground } from '@/components/TodayBackground';
-import { ChristmasDecor } from '@/components/ChristmasDecor';
 import { isChristmasSeason } from '@/lib/christmasMode';
 import { dailyOutlook } from '@/lib/forecast';
 import { clock, COLORS, temp } from '@/lib/format';
+import { useOutdoorDetails } from '@/lib/outdoorDetails';
 import { useSettings } from '@/lib/settings';
+import { useTelemetry } from '@/lib/telemetry';
 import { weekendPlan } from '@/lib/weekendPlanner';
 import type { useForecastChanges } from '@/lib/forecastChanges';
 import { weatherForPlace } from '@/lib/todayScene';
@@ -43,6 +44,7 @@ function useDayPanes(start: number) {
 
 export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenProps, 'weather' | 'nav' | 'place'> & { forecastChange: ReturnType<typeof useForecastChanges> }) {
   const { s, set } = useSettings();
+  const { enabled: telemetryEnabled, track } = useTelemetry();
   const [tab, setTab] = useState<'weekend' | 'ten-day'>('weekend');
   const [clockNow, setClockNow] = useState(() => new Date());
   useEffect(() => {
@@ -50,17 +52,28 @@ export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenP
     return () => window.clearInterval(timer);
   }, []);
   const f = weather.forecast;
+  const availableLogged = useRef(false);
+  useEffect(() => {
+    if (!telemetryEnabled) { availableLogged.current = false; return; }
+    if (!f || availableLogged.current) return;
+    availableLogged.current = true;
+    track({ name: 'feature_available', detail: 'ten_day' });
+    if (f.days.length) track({ name: 'feature_available', detail: 'weekend_planner' });
+  }, [f, telemetryEnabled, track]);
   const days = f?.days ?? [];
   const weekend = useMemo(() => f ? weekendPlan(f.days, f.hours, f.timeZone, new Date(), weather.alerts) : null, [f, weather.alerts]);
   const activeAlerts = weather.alerts.filter(a => !a.cancelled && (a.endsAt == null || a.endsAt > Date.now()));
   const sel = Math.min(s.day, Math.max(0, days.length - 1));
   const [expandedDay, setExpandedDay] = useState<number | null>(sel);
+  const selectedDate = days[expandedDay ?? sel]?.date ?? '';
+  const outdoor = useOutdoorDetails(place, selectedDate, tab === 'ten-day' && s.showPhotoSky, tab === 'ten-day' && s.showOutdoorHealth);
   const { p, pick } = useDayPanes(sel);
   const range = useMemo(() => {
     const v = days.flatMap(d => [d.hiF, d.loF]).filter((x): x is number => x != null);
     return v.length ? { mn: Math.min(...v), mx: Math.max(...v) } : { mn: 0, mx: 1 };
   }, [days]);
   const switchTab = (next: 'weekend' | 'ten-day') => {
+    if (next !== tab) track({ name: 'feature_used', detail: next === 'weekend' ? 'weekend_planner' : 'ten_day' });
     setTab(next);
     document.getElementById(`${next}-tab`)?.focus();
   };
@@ -86,18 +99,19 @@ export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenP
   const coverageThrough = weekend?.coverage.through ? `${new Date(weekend.coverage.through).toLocaleDateString('en-US', { weekday: 'short', timeZone: f.timeZone })} ${windowTime(weekend.coverage.through)}` : null;
   const sceneDay = (tab === 'weekend' ? weekend?.days.find(d => d.date === weekend.bestDay) ?? weekend?.days[0] : null) ?? days[0];
   const scene = { time: 'afternoon' as const, weather: weatherForPlace(sceneDay.summary, sceneDay.windMph, sceneDay.hiF, true) };
+  const christmasAmbient = s.christmasMode && isChristmasSeason(clockNow);
 
   return (
     <div className={`screen days look-ahead${tab === 'weekend' ? ' look-ahead-weekend' : ''}`}>
-      <div className="look-ahead-scene"><TodayBackground scene={scene} />{s.christmasMode && isChristmasSeason(clockNow) && <ChristmasDecor />}</div>
+      {!christmasAmbient && <div className="look-ahead-scene"><TodayBackground scene={scene} /></div>}
       <div className="days-head">
         <h1 className="title">Look Ahead</h1>
         <div className="sub">{tab === 'ten-day' ? dailyOutlook(days, x => temp(x, s.units)) : 'Make a plan for the next weekend.'}</div>
       </div>
       <StaleNote weather={weather} />
       <div className="look-ahead-tabs" role="tablist" aria-label="Look Ahead views">
-        <button type="button" role="tab" id="weekend-tab" aria-controls="weekend-panel" aria-selected={tab === 'weekend'} tabIndex={tab === 'weekend' ? 0 : -1} onKeyDown={onTabKey} onClick={() => setTab('weekend')}>Weekend planner</button>
-        <button type="button" role="tab" id="ten-day-tab" aria-controls="ten-day-panel" aria-selected={tab === 'ten-day'} tabIndex={tab === 'ten-day' ? 0 : -1} onKeyDown={onTabKey} onClick={() => setTab('ten-day')}>10 Day</button>
+        <button type="button" role="tab" id="weekend-tab" aria-controls="weekend-panel" aria-selected={tab === 'weekend'} tabIndex={tab === 'weekend' ? 0 : -1} onKeyDown={onTabKey} onClick={() => switchTab('weekend')}>Weekend planner</button>
+        <button type="button" role="tab" id="ten-day-tab" aria-controls="ten-day-panel" aria-selected={tab === 'ten-day'} tabIndex={tab === 'ten-day' ? 0 : -1} onKeyDown={onTabKey} onClick={() => switchTab('ten-day')}>10 Day</button>
       </div>
       {tab === 'weekend' && <div id="weekend-panel" role="tabpanel" aria-labelledby="weekend-tab">{weekend ? <section className="weekend-plan" aria-label="Weekend planner">
         <div className="weekend-intro"><span>THE WEEKEND, AT A GLANCE</span><h2>{weekend.bestDay ? `${weekendDay(weekend.bestDay)} looks better.` : 'Find your moment outside.'}</h2><p>Compare the days, then pick a time that fits the forecast.</p></div>
@@ -122,7 +136,7 @@ export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenP
           <p>{weather.updatedAt ? `Latest forecast data fetched ${weather.updatedAt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: f.timeZone })} at ${clock(weather.updatedAt, f.timeZone)}.` : 'Forecast update time unavailable.'}{weather.staleSince ? ' This forecast may be out of date.' : ''}</p>
           {activeAlerts.length > 0 ? <div className="weekend-alerts"><strong>{weather.alertFeed.status === 'fresh' ? 'Current NWS alerts' : 'Last known NWS alerts'}</strong>{activeAlerts.map(a => <button type="button" key={a.id} onClick={() => nav('alertDetail', { alertId: a.id })}>{a.title}{a.until ? ` · ${a.until}` : ''}</button>)}<small>Review official alerts before outdoor plans.</small></div> : weather.alertFeed.status !== 'fresh' && <p>Alert status is {weather.alertFeed.status === 'unsupported' ? 'unavailable for this location' : 'unavailable or out of date'}. Check official warnings before outdoor plans.</p>}
         </div>
-      </section> : <div className="weekend-empty">The next weekend is outside the available forecast. Check the 10 Day view for the latest outlook.</div>}<LookAheadDetails place={place} forecast={f} change={forecastChange} /></div>}
+      </section> : <div className="weekend-empty">The next weekend is outside the available forecast. Check the 10 Day view for the latest outlook.</div>}</div>}
       {tab === 'ten-day' && <div id="ten-day-panel" role="tabpanel" aria-labelledby="ten-day-tab" className="days-body">
         <div className="day-list">
           {days.map((d, i) => (
@@ -132,6 +146,7 @@ export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenP
               onClick={() => {
                 const next = window.matchMedia('(max-width: 700px)').matches && expandedDay === i ? null : i;
                 setExpandedDay(next);
+                if (next !== null) track({ name: 'feature_used', detail: 'day_expanded' });
                 if (next !== null) { pick(i); set({ day: i }); }
               }}>
               <div className="d">{d.short}</div>
@@ -153,6 +168,7 @@ export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenP
                     <div><span>Wind</span><strong>{d.windMph == null ? '–' : `${d.windMph} mph`}</strong></div>
                   </div>
                   {d.source && <div className="provenance">{d.highFrom ? `Text from ${d.source}. High from ${d.highFrom}.` : `From ${d.source}.`}</div>}
+                  {i === expandedDay && <ForecastInsights data={outdoor?.data ?? null} loading={!outdoor && (s.showPhotoSky || s.showOutdoorHealth)} timeZone={f.timeZone} settings={s} change={forecastChange} date={d.date} />}
                 </div>
               </div>
             </div>
@@ -177,6 +193,7 @@ export function DaysScreen({ weather, nav, place, forecastChange }: Pick<ScreenP
                   <div><div className="cap">Rain</div><div className="val pop">{d.pop == null ? '–' : `${d.pop}%`}</div></div>
                   <div><div className="cap">Wind</div><div className="val">{d.windMph == null ? '–' : `${d.windMph} mph`}</div></div>
                 </div>
+                {di === expandedDay && <ForecastInsights data={outdoor?.data ?? null} loading={!outdoor && (s.showPhotoSky || s.showOutdoorHealth)} timeZone={f.timeZone} settings={s} change={forecastChange} date={d.date} />}
               </div>
             );
           })}

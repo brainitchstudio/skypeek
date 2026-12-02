@@ -1,5 +1,3 @@
-export const BETA_SCENE_COOKIE = 'sky-peek-beta-scene';
-
 export const TIMES = ['morning', 'afternoon', 'evening', 'night'] as const;
 export const WEATHERS = ['clear', 'cloudy', 'rain', 'snow', 'storm', 'fog'] as const;
 export type Scene = { time: (typeof TIMES)[number]; weather: (typeof WEATHERS)[number] };

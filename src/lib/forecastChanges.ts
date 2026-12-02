@@ -44,7 +44,7 @@ export function forecastChanges(before: ForecastSnapshot, after: ForecastSnapsho
     if (prior && !prior.popKind && !hour.popKind && finite(prior.pop) && finite(hour.pop) && Math.abs(hour.pop - prior.pop) >= 10)
       changes.push({ key: `${hour.start}-pop`, label: `${hour.start} hourly precipitation chance`, before: prior.pop, after: hour.pop, unit: '%', size: Math.abs(hour.pop - prior.pop) / 10 });
   }
-  return changes.sort((a, b) => b.size - a.size).slice(0, 5);
+  return changes.sort((a, b) => b.size - a.size);
 }
 
 function read(key: string): ForecastSnapshot | null {

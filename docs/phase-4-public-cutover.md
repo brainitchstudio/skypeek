@@ -1,0 +1,19 @@
+# Phase 4: public-link cutover
+
+Status: implemented and tested in the local release commit; GitHub push and production rollout are pending the live checks below.
+
+Sky Peek now redirects `/` and the retired `/access` page to `/app`. Ordinary app pages and weather APIs do not require a visitor cookie once `SKY_PEEK_PUBLIC_LAUNCH=1` and the passkey-required marker exists. Without both, public app routes return 503 while owner setup remains available. The retired `/api/access` POST and DELETE return 410 without parsing a code or issuing a cookie. The invite generator and its owner API action are removed. `/admin` checks an owner session inside its pages and handlers; passkey enrollment disables owner-code sign-in. Old `/beta-admin` page URLs redirect to `/admin`.
+
+## Release order
+
+1. Identify the actual Hostinger Business or Cloud plan, Node process count, memory/CPU limits, private data path, and MySQL connection allowance. Keep the persistent private data directory and signing secret across deployments. The Phase 3 route limits are per process.
+2. Before switching public traffic, apply migrations 001 and 002 with `npm run db:migrate` from the deployed directory, then run `npm run release:check -- setup`. Enroll the owner passkey at `/admin`, save the 32-byte recovery key offline, verify passkey sign-in and logout, and rehearse a database plus private-directory restore. Keep `SKY_PEEK_PUBLIC_LAUNCH` unset during these checks. The passkey-required marker is a second release interlock. If the database fails after launch, forecasts still open; owner access closes.
+3. Schedule daily `npm run db:prune`, confirm 30-day raw-event and 90-day summary settings, inspect Hostinger access-log retention, and review the saved `/info` announcement in the owner editor. The old default beta announcement is mapped to the public wording automatically; custom saved wording remains owner-managed.
+4. Deploy the built revision to staging first. Run `npm run release:check -- launch` against its own persistent data directory and database. Check `/`, `/app`, `/info`, `/access`, retired `/api/access`, all weather modes, owner pages, and unauthenticated owner APIs in a fresh browser. Exercise concurrent weather routes and verify 429 responses, upstream 429s, CPU, memory, database connections, and 503s. Check the opt-in usage toggle starts off in a new browser and that an opt-out stops new event batches.
+5. Run `npm run release:check -- launch` again in production, then set `SKY_PEEK_PUBLIC_LAUNCH=1` and restart the Node app only after the staging and manual checks pass. Watch Hostinger resources, errors, and owner route counters during the first day. If overloaded, clear the launch variable or revert to the prior deployment while retaining the private data directory and database; do not restore an older private owner session store over newer data.
+
+The preflight command is read-only. It checks the configured origin, private data directory, database connection and migration checksums, retention and connection-limit settings, and (for `launch`) the saved passkey state and marker. It prints pass/fail results without printing secrets. It cannot prove the Hostinger plan allowance, backup quality, browser passkey operation, or weather-provider quota; those require the manual checks above.
+
+For environment-based installs, `BETA_ACCESS_CODE` and `BETA_ACCESS_CODE_HASHES` can be removed because they are unused. Keep `BETA_SESSION_SECRET` for owner sessions. `BETA_ADMIN_CODE` can be removed after passkey enrollment when owner configuration comes from environment variables; a v1 installed config may still contain its hashed bootstrap code, but passkey mode rejects that login. Never remove the passkey-required marker to reopen code sign-in.
+
+The complete local test suite and production build are release gates. The release commit has not been pushed or deployed.

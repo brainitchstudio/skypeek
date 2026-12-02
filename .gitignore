@@ -13,6 +13,7 @@ public/maplibre-gl-worker.mjs
 !.env.example
 .sky-peek-install-token
 .sky-peek-config.json
+.sky-peek-owner-code
 sky-peek-home.json
 .sky-peek-data/
 .sky-peek-sessions/
