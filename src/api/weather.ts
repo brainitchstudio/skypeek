@@ -17,6 +17,7 @@ async function json<T>(url: string): Promise<T> {
 
 const MINUTE = 60_000;
 const responses = new Map<string, { at: number; value: Promise<unknown> }>();
+const MAX_RESPONSES = 256;
 
 /** One response per URL per `ttl`, so screens sharing data share a single call. */
 function cachedJson<T>(url: string, ttl: number, source?: SourceId): Promise<T> {
@@ -27,7 +28,8 @@ function cachedJson<T>(url: string, ttl: number, source?: SourceId): Promise<T> 
     if (source === 'openmeteo' && error?.status === 429) cooldownFor429(source, null);
     throw error;
   });
-  value.catch(() => responses.delete(url));
+  value.catch(() => { if (responses.get(url)?.value === value) responses.delete(url); });
+  if (responses.size >= MAX_RESPONSES && !responses.has(url)) responses.delete(responses.keys().next().value!);
   responses.set(url, { at: Date.now(), value });
   return value;
 }

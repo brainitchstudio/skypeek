@@ -1,3 +1,5 @@
+import { acquireCapacity, capacityExceeded } from '@/lib/serverCapacity';
+
 type Hourly = { time?: unknown; cloud_cover?: unknown; weather_code?: unknown; uv_index?: unknown; us_aqi?: unknown };
 
 const numberAt = (value: unknown, min: number, max: number): number | null =>
@@ -22,33 +24,43 @@ async function getJson(url: string, seconds: number): Promise<unknown> {
   return response.json();
 }
 
+export function forecastDateAllowed(date: string, now = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const day = Date.parse(`${date}T12:00:00Z`);
+  return Number.isFinite(day) && new Date(day).toISOString().slice(0, 10) === date
+    && day >= now - 3 * 86_400_000 && day < now + 17 * 86_400_000;
+}
+
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const lat = Number(query.get('lat')), lon = Number(query.get('lon'));
   const date = query.get('date') ?? '';
-  if (!query.has('lat') || !query.has('lon') || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T12:00:00Z`))) {
+  if (!query.has('lat') || !query.has('lon') || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180 || !forecastDateAllowed(date)) {
     return Response.json({ error: 'Invalid place or date' }, { status: 400 });
   }
 
-  const coordinates = `latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`;
-  const nextDate = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const photo = query.get('photo') !== '0';
-  const healthEnabled = query.get('health') !== '0';
-  const [sun, sky, health] = await Promise.allSettled([
-    photo ? getJson(`https://api.sunrise-sunset.org/v2?lat=${lat.toFixed(4)}&lng=${lon.toFixed(4)}&date_start=${date}&date_end=${nextDate}`, 86400) : Promise.resolve(null),
-    photo ? getJson(`https://api.open-meteo.com/v1/forecast?${coordinates}&hourly=cloud_cover,weather_code&forecast_hours=36&timeformat=unixtime`, 1800) : Promise.resolve(null),
-    healthEnabled ? getJson(`https://air-quality-api.open-meteo.com/v1/air-quality?${coordinates}&hourly=uv_index,us_aqi&forecast_hours=36&timeformat=unixtime`, 1800) : Promise.resolve(null),
-  ]);
+  const release = acquireCapacity('outdoor');
+  if (!release) return capacityExceeded();
+  try {
+    const coordinates = `latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`;
+    const photo = query.get('photo') !== '0';
+    const healthEnabled = query.get('health') !== '0';
+    const dateRange = `&start_date=${date}&end_date=${date}&timezone=auto`;
+    const [sun, sky, health] = await Promise.allSettled([
+      photo ? getJson(`https://api.sunrise-sunset.org/v2?lat=${lat.toFixed(4)}&lng=${lon.toFixed(4)}&date_start=${date}&date_end=${date}`, 86400) : Promise.resolve(null),
+      photo ? getJson(`https://api.open-meteo.com/v1/forecast?${coordinates}&hourly=cloud_cover,weather_code${dateRange}&timeformat=unixtime`, 1800) : Promise.resolve(null),
+      healthEnabled ? getJson(`https://air-quality-api.open-meteo.com/v1/air-quality?${coordinates}&hourly=uv_index,us_aqi${dateRange}&timeformat=unixtime`, 1800) : Promise.resolve(null),
+    ]);
 
-  type SunDay = { date?: string; sunset?: unknown; civil_twilight_end?: unknown; golden_hour?: { evening?: { begin?: unknown; end?: unknown } } };
-  const sunResponse = sun.status === 'fulfilled' ? sun.value as { days?: SunDay[] } | null : null;
-  const sunDays = Array.isArray(sunResponse?.days) ? sunResponse.days.filter(day => day && (day.date === date || day.date === nextDate)) : [];
-  const sunValues = sunDays.find(day => typeof day.golden_hour?.evening?.end === 'string' && Date.parse(day.golden_hour.evening.end) > Date.now()) ?? sunDays.at(-1) ?? null;
-  const validTime = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
-  return Response.json({
-    fetchedAt: new Date().toISOString(),
-    sun: sunValues ? { date: sunValues.date, sunset: validTime(sunValues.sunset), civilDusk: validTime(sunValues.civil_twilight_end), goldenStart: validTime(sunValues.golden_hour?.evening?.begin), goldenEnd: validTime(sunValues.golden_hour?.evening?.end) } : null,
-    sky: sky.status === 'fulfilled' ? rows(sky.value, ['cloud_cover', 'weather_code']) : [],
-    health: health.status === 'fulfilled' ? rows(health.value, ['uv_index', 'us_aqi']) : [],
-  }, { headers: { 'Cache-Control': 'no-store' } });
+    type SunDay = { date?: string; sunset?: unknown; civil_twilight_end?: unknown; golden_hour?: { evening?: { begin?: unknown; end?: unknown } } };
+    const sunResponse = sun.status === 'fulfilled' ? sun.value as { days?: SunDay[] } | null : null;
+    const sunValues = Array.isArray(sunResponse?.days) ? sunResponse.days.find(day => day?.date === date) ?? null : null;
+    const validTime = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
+    return Response.json({
+      fetchedAt: new Date().toISOString(),
+      sun: sunValues ? { date: sunValues.date, sunset: validTime(sunValues.sunset), civilDusk: validTime(sunValues.civil_twilight_end), goldenStart: validTime(sunValues.golden_hour?.evening?.begin), goldenEnd: validTime(sunValues.golden_hour?.evening?.end) } : null,
+      sky: sky.status === 'fulfilled' ? rows(sky.value, ['cloud_cover', 'weather_code']) : [],
+      health: health.status === 'fulfilled' ? rows(health.value, ['uv_index', 'us_aqi']) : [],
+    }, { headers: { 'Cache-Control': 'no-store' } });
+  } finally { release(); }
 }

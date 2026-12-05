@@ -8,6 +8,14 @@ export type Release = { version: string; title: string; changes: string[] };
 // visitor are shown together the next time they open the app.
 export const RELEASES: Release[] = [
   {
+    version: '1.7.2',
+    title: 'Sky Peek is open',
+    changes: [
+      'Anyone with the link can now explore the forecasts, radar, and alerts without an access code.',
+      'Weather routes have added traffic limits and shared short-term storm-feed caching for busy moments.',
+    ],
+  },
+  {
     version: '1.7.1',
     title: 'The Sky Peek field guide',
     changes: [

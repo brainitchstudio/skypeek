@@ -1,4 +1,5 @@
 import { isSantaTrackerOpen, parseSantaFeed } from '@/lib/santaTracker';
+import { acquireCapacity, capacityExceeded } from '@/lib/serverCapacity';
 
 const GOOGLE_SANTA_INFO = 'https://santa-api.appspot.com/info?client=web&language=en&fingerprint=&routeOffset=0&streamOffset=0';
 
@@ -17,6 +18,8 @@ function routeFileUrl(value: unknown): string | null {
 
 export async function GET() {
   if (!isSantaTrackerOpen()) return Response.json({ error: 'Santa Tracker is closed.' }, { status: 404 });
+  const release = acquireCapacity('santa');
+  if (!release) return capacityExceeded();
   try {
     const response = await fetch(GOOGLE_SANTA_INFO, { next: { revalidate: 45 }, signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`Santa feed returned ${response.status}`);
@@ -39,5 +42,5 @@ export async function GET() {
     return Response.json(feed, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return Response.json({ error: 'Santa tracking data is unavailable right now.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
-  }
+  } finally { release(); }
 }

@@ -187,7 +187,7 @@ function FutureShell() {
     if (extra) set(extra);
     if (screen === 'alertDetail') { setSelectedAlert(extra?.alertId ?? null); selectTab('alerts'); }
     else if (screen === 'settings' || screen === 'guide') openSettings();
-    else selectTab(screen);
+    else selectTab(screen === 'santa' ? 'today' : screen);
   };
   return <div className="future-page"><main className="future-app" aria-label="Sky Peek iOS prototype">
     <div className="future-view" key={view}>

@@ -18,17 +18,22 @@ export function useOutdoorDetails(place: Place, date: string, photo: boolean, he
     if (!enabled) return;
     const controller = new AbortController();
     const query = new URLSearchParams({ lat: String(place.lat), lon: String(place.lon), date, photo: photo ? '1' : '0', health: health ? '1' : '0' });
+    let lastAttempt = 0;
     const load = () => {
-      if (document.hidden) return;
+      if (document.hidden || Date.now() - lastAttempt < 30 * 60_000) return;
+      lastAttempt = Date.now();
       fetch(`/api/outdoor-details?${query}`, { signal: controller.signal }).then(async response => {
         if (!response.ok) throw new Error('Outdoor details unavailable');
         return response.json() as Promise<OutdoorDetails>;
       }).then(data => setResult({ key, data, error: false })).catch(() => {
-        if (!controller.signal.aborted) setResult({ key, data: null, error: true });
+        if (!controller.signal.aborted) {
+          lastAttempt = Date.now() - 28 * 60_000;
+          setResult({ key, data: null, error: true });
+        }
       });
     };
     load();
-    const timer = window.setInterval(load, 15 * 60_000);
+    const timer = window.setInterval(load, 30 * 60_000);
     document.addEventListener('visibilitychange', load);
     return () => { controller.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', load); };
   }, [key, enabled, date, place.lat, place.lon, photo, health]);

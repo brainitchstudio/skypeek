@@ -16,8 +16,8 @@ export default function PrivacyPage() {
     <h2>Provider keys</h2>
     <p>Keys are session-only by default. You can choose to remember a key on this device or disconnect it in Connections. Previously saved keys move to session-only storage when settings are saved unless you choose to remember them. Remembered keys are not encrypted against code running on this site or someone using your browser profile. Use restricted provider keys where available. Clearing browser data does not revoke the key with its provider.</p>
     <h2>Access and shared devices</h2>
-    <p>Sign-out revokes the current server session but keeps your local preferences and history. The all-sessions option signs out sessions using the same access code; a shared code does not identify an individual person. Local data is shared by people using the same browser profile. Do not enter private keys on a shared profile.</p>
-    <p>Authentication cookies are HttpOnly and Secure in production. Server session records contain a token digest, role, expiry and a nonsecret access-code reference, not your saved places or provider keys.</p>
+    <p>Sky Peek is open to anyone with the link. Your saved places and settings remain in this browser profile, so people using the same profile can see them. Do not enter private provider keys on a shared profile.</p>
+    <p>Owner tools use a separate, revocable server session. Owner authentication cookies are HttpOnly and Secure in production. Server session records contain a token digest, role and expiry, not visitors’ saved places or provider keys.</p>
     <h2>Logs, exports and notifications</h2>
     <p>Location and address requests currently use URLs that may appear in hosting access logs. Hosting log retention has not yet been verified. We do not claim that all location data stays on your device. Accuracy exports include geographic information; share them thoughtfully. Notification permission is optional, and weather notifications may show their content on your lock screen.</p>
     <p><a href="/app">Return to SkyPeek</a></p>

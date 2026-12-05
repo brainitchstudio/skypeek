@@ -87,15 +87,6 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
           <button type="button" className="link quiet" onClick={onShowWhatsNew}>What’s new</button>
           <a className="link quiet" href="/privacy" target="_blank" rel="noreferrer">Privacy and device data</a>
         </div>
-        {process.env.NODE_ENV === 'production' && <div className="field">
-          <Label>Beta access</Label>
-          <button type="button" className="link" onClick={() => {
-            void fetch('/api/access', { method: 'DELETE', headers: { 'x-sky-peek-action': 'logout' } }).then(response => { if (response.ok) window.location.href = '/'; });
-          }}>Leave beta</button>
-          <button type="button" className="link quiet" onClick={() => {
-            void fetch('/api/access?all=1', { method: 'DELETE', headers: { 'x-sky-peek-action': 'logout' } }).then(response => { if (response.ok) window.location.href = '/'; });
-          }}>Sign out every session using this access code</button>
-        </div>}
 </div>}
         {s.setTab === 'radar' && <RadarSettings />}
         {s.setTab === 'locations' && <Locations gpsError={gpsError} />}

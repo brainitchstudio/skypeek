@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { betaCookieName, betaGateState, validBetaSession } from '@/lib/betaGate';
 import { isInstalled } from '@/lib/installation';
 import { randomBytes } from 'node:crypto';
 import { contentSecurityPolicy } from '@/lib/securityHeaders';
@@ -25,18 +24,7 @@ function gate(request: NextRequest, proceed: () => NextResponse) {
     return NextResponse.redirect(new URL('/install', request.url));
   }
   if (path === '/install' || path === '/api/install') return NextResponse.redirect(new URL('/', request.url));
-  if (path === '/' || path === '/info') return proceed();
-  if (path === '/access' || path === '/api/access' || path === '/privacy' || path.startsWith('/beta-admin') || path === '/api/beta-admin' || path === '/api/home-content') return proceed();
-
-  const state = betaGateState();
-  if (state === 'open') return proceed();
-  if (state === 'misconfigured') return new NextResponse('Beta access is temporarily unavailable.', { status: 503 });
-  if (validBetaSession(request.cookies.get(betaCookieName())?.value)) return proceed();
-
-  if (path.startsWith('/api/')) {
-    return NextResponse.json({ error: 'Beta access required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
-  }
-  return NextResponse.redirect(new URL('/', request.url));
+  return proceed();
 }
 
 export const config = {

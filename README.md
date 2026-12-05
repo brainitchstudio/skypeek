@@ -51,22 +51,21 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). Run `npm test` for the test suite and `npm run build` to check a production build. With no beta variables configured, local development opens without the access gate.
 
-## Deploy a private beta
+## Event release
 
 For a folder upload on Node capable shared hosting, run `npm run package:shared` on a machine matching the host's OS and CPU architecture and follow [the upload installer guide](docs/shared-hosting-install.md). The package opens a one time browser setup at `/install` after the host starts its Node app. A plain PHP or static hosting folder cannot run this Next.js app.
 
-The beta code gate is at `/`; **Learn more** opens the public information page at `/info`, and a valid code opens the weather app at `/app`. The owner can edit information page text at `/beta-admin/homepage` without a new build. App code changes still require a Next.js build; connect the repository to Hostinger for automatic deploys on push, so there is no need to upload every changed file manually. Hostinger replaces its build folders on deploy, so installer settings and homepage edits live in a private data folder outside those folders.
+Visitors can open `/` or `/app` without a code. The owner can edit information page text at `/beta-admin/homepage` without a new build. This event release adds per-process limits to public server routes and shares recent storm-feed work across visitors. The planned MySQL owner backend, passkey access, and opt-in usage logging remain on the separate `codex/public-link-release` branch for a later rollout.
 
-This public repository contains the source. The app itself uses a server side beta access gate, so deploy it as a **Node.js Web App** with HTTPS and runtime environment variables. A static site upload cannot run its API routes or access gate.
+This public repository contains the source. Deploy it as a **Node.js Web App** with HTTPS and the existing private runtime settings. A static site upload cannot run its weather APIs.
 
 | Server only variable | Purpose |
 | --- | --- |
-| `BETA_ACCESS_CODE_HASHES` | Comma-separated salted hashes of shared access codes. Takes priority over `BETA_ACCESS_CODE`. |
-| `BETA_ACCESS_CODE` | Optional plaintext fallback for older deployments; remove it after setting the hash. |
-| `BETA_SESSION_SECRET` | Signs access sessions and generated codes. |
-| `BETA_ADMIN_CODE` | Opens the owner code manager at `/beta-admin`. |
+| `BETA_ACCESS_CODE_HASHES` / `BETA_ACCESS_CODE` | Existing installation settings; leave them in place for now. Visitor routes no longer check them. |
+| `BETA_SESSION_SECRET` | Keeps the existing installation and owner sessions configured. |
+| `BETA_ADMIN_CODE` | Opens the existing owner page at `/beta-admin`. |
 
-Set real values in the host dashboard, never in GitHub. The owner page can generate separate access codes valid for 7, 30, or 90 days without a database. Codes are reusable until expiry; there is no per-code revocation or tester account list in this beta.
+Keep real values in the host dashboard, never in GitHub. Generated visitor codes are no longer needed. This event release has no usage dashboard or MySQL dependency.
 
 See the [deployment guide](docs/hostinger-deployment.md) for GitHub and Hostinger setup, and the [beta gate notes](docs/beta-code-gate-plan.md) for access behavior and limitations.
 
