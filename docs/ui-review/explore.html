@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Explore SkyPeek · Interactive concept</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f9faf7;color:#142c3e;font:17px/1.55 "Helvetica Neue",Arial,sans-serif}
+button,a{color:inherit;font:inherit;cursor:pointer;text-decoration:none}button{padding:0;border:0;background:none}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #0469a6;outline-offset:4px}
+.wrap{width:min(1100px,90%);margin:auto}nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav,footer{padding:20px 0;font-size:15px;font-weight:600}nav a:hover,footer a:hover{text-decoration:underline}
+.logo{font-size:27px;letter-spacing:-.065em;margin-right:auto}.row{gap:32px}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:16px;min-height:46px;border-radius:42px;background:#142c3e;color:white;font-size:15px;font-weight:600;padding:0 22px}
+.pill:hover{background:#285b79;text-decoration:none}
+.hero{position:relative;background:#cde3f2;overflow:hidden;border-radius:30px;padding:clamp(35px,5vw,68px)}
+.sky{position:absolute;right:0;bottom:0;width:100%;height:100%}.copy{position:relative;max-width:62%}
+h1,h2,h3,p{margin:0}h1,h2,h3{letter-spacing:-.055em;line-height:1.03;text-wrap:balance;font-weight:600}
+h1{font-size:clamp(42px,5.85vw,75px);margin:18px 0 24px}h2{font-size:clamp(35px,4.5vw,54px)}
+small{font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#265777}
+section{margin:72px 0;scroll-margin:20px}
+.story{display:grid;grid-template-columns:42% 1fr;align-items:center;gap:5%;text-align:left;width:100%;margin-top:28px}
+.story svg{width:100%;border-radius:20px;display:block}.story h3{font-size:clamp(30px,3vw,43px);margin:12px 0 16px}
+.story p,details p,article p{color:#455969}.story strong{display:inline-block;color:#175d8b;margin-top:18px;font-size:16px}.story:hover strong{text-decoration:underline}
+.tour{background:#e6eff2;border-radius:28px;padding:clamp(24px,5vw,64px);display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:34px}
+.tour h2{margin:12px 0 22px}.tour p{margin-top:18px}.choices{display:flex;gap:7px;flex-wrap:wrap}.choices button{font-size:15px;font-weight:600;border-radius:22px;padding:10px 16px;background:white}
+.choices [aria-pressed=true]{background:#142c3e;color:white}.choices button:hover{box-shadow:0 0 0 2px #5282a1}
+figure{margin:0 auto;width:min(254px,100%);position:relative;text-align:center}figure img{display:block;border:6px solid #142c3e;border-radius:30px;margin:0 auto 16px;max-width:100%;width:254px;box-shadow:0 18px 32px #2e536029}
+figcaption{font-size:14px}
+figure.spot::after{content:"SpotCheck →";background:#142c3e;color:white;font-weight:bold;position:absolute;top:23%;right:32%;font-size:14px;border-radius:8px;padding:5px 9px}
+figure.spot::before{content:"";position:absolute;left:73.5%;top:26%;width:32px;height:32px;transform:translate(-50%,-50%);border:3px solid #0877bb;border-radius:100%}#tip{border-top:1px solid #bbd0d8;padding-top:16px;font-size:16px}
+.guide{display:grid;grid-template-columns:38% 1fr;gap:7%}.guide h2{margin-top:14px}details{border-top:1px solid #c5d2d6}summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:15px;padding:18px 0}
+summary::-webkit-details-marker{display:none}summary:after{content:'+'}details[open] summary:after{content:'−'}details p{padding-bottom:20px}footer{border-top:1px solid #c5d2d6}
+dialog{width:min(94%,700px);max-height:90dvh;padding:0;border:0;border-radius:22px;color:inherit}dialog::backdrop{background:#142c3e96}
+dialog form{position:sticky;top:0;background:white;padding:12px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ddd}dialog button{padding:10px}
+article{padding:24px 6% 44px}article h2{font-size:28px;margin:30px 0 12px}article p{margin-top:16px}article h1{font-size:42px}
+@media(max-width:760px){
+nav .row{display:none}.logo{font-size:24px}.pill{font-size:14px;padding:0 16px}.hero{padding:28px 22px 172px;border-radius:22px}.copy{max-width:none}
+h1{font-size:clamp(36px,9vw,52px)}.sky{height:190px;width:130%;mask-image:linear-gradient(transparent,#000 17%)}section{margin:46px 0}.story,.tour,.guide{grid-template-columns:1fr;gap:22px}.story{margin-top:20px}.story h3{font-size:30px}.tour{padding:24px 18px}.choices button{padding:10px 13px;font-size:14px}.guide h2{margin:8px 0}.tour p{font-size:16px}article h1{font-size:34px}
+}
+</style></head>
+<body id="top"><div class="wrap">
+<nav aria-label="Main"><a href="#top" class="logo">SkyPeek</a><div class="row"><a href="#news">News</a><a href="#features">Features</a><a href="#guide">How it works</a></div><a class="pill" href="https://skypeek.brainitch.studio/app">Open SkyPeek ↗</a></nav>
+<main>
+<div class="hero">
+<svg class="sky" viewBox="0 0 1100 440" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<defs><linearGradient id="mist" x1="0" x2="1"><stop offset=".22" stop-color="#cde3f2"/><stop offset="1" stop-color="#9acbf0"/></linearGradient></defs>
+<path fill="url(#mist)" d="M0 0H1100V440H0Z"/><circle cx="880" cy="158" r="95" fill="#ffe58c"/>
+<path fill="#fff" opacity=".84" d="M1100 265H770a75 75 0 0 1 89-56q38-92 124-62 44-111 117-95Z"/>
+<path fill="#94bad0" d="M300 440L740 245 900 335 1100 255V440Z"/>
+<path fill="#eaf5fa" d="M630 294L740 245 842 302 748 272 723 286 698 273Z"/>
+<path fill="#618fa9" d="M420 440Q850 333 1100 368V440Z"/>
+<path fill="#335f78" d="M657 440Q863 367 1100 320V440Z"/>
+<g fill="none" stroke="#28546d" stroke-width="4" stroke-linecap="round"><path d="M684 126q14-6 22 5 7-16 22-16M736 86q9-5 17 4 7-13 17-13M650 162q9-4 15 4 5-11 16-11"/></g>
+</svg>
+<div class="copy"><small>Explore SkyPeek</small><h1>Weather you can plan around.</h1><a class="pill" href="#features">Explore the features ↓</a></div>
+</div>
+<section id="news"><h2>What’s new</h2>
+<button class="story" aria-haspopup="dialog" onclick="document.querySelector('dialog').showModal()">
+<svg class="winter-cover" viewBox="0 0 720 440" aria-hidden="true"><defs><linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#84bce4"></stop><stop offset=".65" stop-color="#fce5cc"></stop></linearGradient><path id="fir" d="M0 0 -13 31 -7 30 -20 54 -10 52 -26 81 -3 78 -3 89 3 89 3 78 26 81 10 52 20 54 7 30 13 31Z"></path></defs><rect width="720" height="440" fill="url(#dawn)"></rect><circle cx="503" cy="163" r="82" fill="#fff1b9"></circle><path fill="#819fb9" d="M0 240 162 131 275 208 383 121 545 243 720 164V440H0Z"></path><path fill="#f2f8ff" d="M295 192 383 121 469 186 402 162 391 179 362 153ZM88 181 162 131 224 173 158 150Z"></path><path fill="#537797" d="M0 164Q169 211 347 298Q545 222 720 190V440H0Z"></path><path fill="#e1edf8" d="M0 229Q223 226 497 358L720 310V440H0Z"></path><path fill="#fff" d="M0 389Q227 355 449 291T720 251V440H0Z"></path><use href="#fir" transform="translate(83 210) scale(1)" fill="#244961"></use><use href="#fir" transform="translate(121 160) scale(1.7)" fill="#244961"></use><use href="#fir" transform="translate(187 217) scale(0.87)" fill="#244961"></use><use href="#fir" transform="translate(552 205) scale(0.64)" fill="#244961"></use><use href="#fir" transform="translate(588 166) scale(1.1)" fill="#244961"></use><use href="#fir" transform="translate(643 117) scale(1.65)" fill="#244961"></use><use href="#fir" transform="translate(696 165) scale(1)" fill="#244961"></use><path fill="#c3dced" d="M0 277Q169 303 357 369T720 394V440H0Z"></path><path fill="#f8fcff" d="M0 409Q168 373 364 371T720 315V440H0Z"></path><circle cx="12" cy="12" r="1" fill="white" opacity=".85"></circle><circle cx="149" cy="46" r="2" fill="white" opacity=".85"></circle><circle cx="286" cy="134" r="3" fill="white" opacity=".85"></circle><circle cx="423" cy="276" r="4" fill="white" opacity=".85"></circle><circle cx="560" cy="112" r="1" fill="white" opacity=".85"></circle><circle cx="697" cy="2" r="2" fill="white" opacity=".85"></circle><circle cx="114" cy="306" r="3" fill="white" opacity=".85"></circle><circle cx="251" cy="304" r="4" fill="white" opacity=".85"></circle><circle cx="388" cy="356" r="1" fill="white" opacity=".85"></circle><circle cx="525" cy="102" r="2" fill="white" opacity=".85"></circle><circle cx="662" cy="262" r="3" fill="white" opacity=".85"></circle><circle cx="79" cy="116" r="4" fill="white" opacity=".85"></circle><circle cx="216" cy="24" r="1" fill="white" opacity=".85"></circle><circle cx="353" cy="346" r="2" fill="white" opacity=".85"></circle><circle cx="490" cy="2" r="3" fill="white" opacity=".85"></circle><circle cx="627" cy="72" r="4" fill="white" opacity=".85"></circle><circle cx="44" cy="196" r="1" fill="white" opacity=".85"></circle><circle cx="181" cy="14" r="2" fill="white" opacity=".85"></circle><circle cx="318" cy="246" r="3" fill="white" opacity=".85"></circle><circle cx="455" cy="172" r="4" fill="white" opacity=".85"></circle><circle cx="592" cy="152" r="1" fill="white" opacity=".85"></circle><circle cx="9" cy="186" r="2" fill="white" opacity=".85"></circle><circle cx="146" cy="274" r="3" fill="white" opacity=".85"></circle><circle cx="283" cy="56" r="4" fill="white" opacity=".85"></circle><circle cx="420" cy="252" r="1" fill="white" opacity=".85"></circle><circle cx="557" cy="142" r="2" fill="white" opacity=".85"></circle><circle cx="694" cy="86" r="3" fill="white" opacity=".85"></circle><circle cx="111" cy="84" r="4" fill="white" opacity=".85"></circle><circle cx="248" cy="136" r="1" fill="white" opacity=".85"></circle><circle cx="385" cy="242" r="2" fill="white" opacity=".85"></circle><circle cx="522" cy="42" r="3" fill="white" opacity=".85"></circle><circle cx="659" cy="256" r="4" fill="white" opacity=".85"></circle><circle cx="76" cy="164" r="1" fill="white" opacity=".85"></circle><circle cx="213" cy="126" r="2" fill="white" opacity=".85"></circle><circle cx="350" cy="142" r="3" fill="white" opacity=".85"></circle><circle cx="487" cy="212" r="4" fill="white" opacity=".85"></circle><circle cx="624" cy="336" r="1" fill="white" opacity=".85"></circle><circle cx="41" cy="154" r="2" fill="white" opacity=".85"></circle><circle cx="178" cy="26" r="3" fill="white" opacity=".85"></circle><circle cx="315" cy="312" r="4" fill="white" opacity=".85"></circle><circle cx="452" cy="292" r="1" fill="white" opacity=".85"></circle><circle cx="589" cy="326" r="2" fill="white" opacity=".85"></circle><circle cx="6" cy="54" r="3" fill="white" opacity=".85"></circle><circle cx="143" cy="196" r="4" fill="white" opacity=".85"></circle><circle cx="280" cy="32" r="1" fill="white" opacity=".85"></circle><circle cx="417" cy="282" r="2" fill="white" opacity=".85"></circle><circle cx="554" cy="226" r="3" fill="white" opacity=".85"></circle><circle cx="691" cy="224" r="4" fill="white" opacity=".85"></circle><circle cx="108" cy="276" r="1" fill="white" opacity=".85"></circle><circle cx="245" cy="22" r="2" fill="white" opacity=".85"></circle><circle cx="382" cy="182" r="3" fill="white" opacity=".85"></circle><circle cx="519" cy="36" r="4" fill="white" opacity=".85"></circle><circle cx="656" cy="304" r="1" fill="white" opacity=".85"></circle><circle cx="73" cy="266" r="2" fill="white" opacity=".85"></circle><circle cx="210" cy="282" r="3" fill="white" opacity=".85"></circle><circle cx="347" cy="352" r="4" fill="white" opacity=".85"></circle><circle cx="484" cy="116" r="1" fill="white" opacity=".85"></circle><circle cx="621" cy="294" r="2" fill="white" opacity=".85"></circle><circle cx="38" cy="166" r="3" fill="white" opacity=".85"></circle><circle cx="175" cy="92" r="4" fill="white" opacity=".85"></circle><circle cx="312" cy="72" r="1" fill="white" opacity=".85"></circle><circle cx="449" cy="106" r="2" fill="white" opacity=".85"></circle><circle cx="586" cy="194" r="3" fill="white" opacity=".85"></circle><circle cx="3" cy="336" r="4" fill="white" opacity=".85"></circle><circle cx="140" cy="172" r="1" fill="white" opacity=".85"></circle><circle cx="277" cy="62" r="2" fill="white" opacity=".85"></circle><circle cx="414" cy="6" r="3" fill="white" opacity=".85"></circle><circle cx="551" cy="4" r="4" fill="white" opacity=".85"></circle><circle cx="688" cy="56" r="1" fill="white" opacity=".85"></circle><circle cx="105" cy="162" r="2" fill="white" opacity=".85"></circle><circle cx="242" cy="322" r="3" fill="white" opacity=".85"></circle><circle cx="379" cy="176" r="4" fill="white" opacity=".85"></circle><circle cx="516" cy="84" r="1" fill="white" opacity=".85"></circle><circle cx="653" cy="46" r="2" fill="white" opacity=".85"></circle><circle cx="70" cy="62" r="3" fill="white" opacity=".85"></circle><circle cx="207" cy="132" r="4" fill="white" opacity=".85"></circle><circle cx="344" cy="256" r="1" fill="white" opacity=".85"></circle><circle cx="481" cy="74" r="2" fill="white" opacity=".85"></circle><circle cx="618" cy="306" r="3" fill="white" opacity=".85"></circle><circle cx="35" cy="232" r="4" fill="white" opacity=".85"></circle></svg>
+<div><small>Release 1.8 · Dec 14, 2026</small><h3>SkyPeek 1.8 makes winter forecasts easier to read</h3><p>See snow in the hourly forecast, compare Saturday and Sunday, and follow an alert straight to Radar.</p><strong>Read the release notes →</strong></div></button></section>
+<section id="features" class="tour"><div><small>Feature tour</small><h2>Take a look inside.</h2><div class="choices" role="group" aria-label="Preview a feature"></div>
+<div aria-live="polite"><p id="about"></p><p id="tip"></p></div></div>
+<figure><img id="preview" src="release-snow.png" alt="Hourly forecast"><figcaption>Sample forecast · Hourly</figcaption></figure></section>
+<section id="guide" class="guide"><div><small>How it works</small><h2>Behind your forecast</h2></div>
+<div>
+<details open><summary>Where does the temperature come from?</summary><p>SkyPeek looks for a recent reading from a nearby weather station. If one isn’t available, it checks for a current estimate, then falls back to the hourly forecast. Tap the observation time on Today to see the station.</p></details>
+<details><summary>What does 40% precipitation mean?</summary><p>There’s a 40% chance of measurable precipitation at your location during the stated period. The percentage doesn’t tell you how long it will last. A separate snow chance appears when the provider supplies one.</p></details>
+<details><summary>Which sources does SkyPeek use?</summary><p>The National Weather Service provides U.S. forecasts and alerts. Open-Meteo fills later days. You can connect OpenWeather, Tomorrow.io or WeatherAPI. SkyPeek checks each value’s age, units and range before selecting a source.</p></details>
+<details><summary>Why did the forecast change?</summary><p>New station reports and model runs arrive throughout the day. Open What changed? in Look Ahead to compare the current forecast with the previous one saved in this browser.</p></details>
+<details><summary>Which Radar frames are predictions?</summary><p>Look for the latest observed scan. Frames after that point use NOAA’s HRRR model to predict where precipitation might appear. Check the time on each frame as you move through the timeline.</p></details>
+</div></section></main>
+<footer><a href="#top">Back to top ↑</a><a href="https://skypeek.brainitch.studio/app">Open SkyPeek ↗</a></footer></div>
+<dialog aria-label="SkyPeek 1.8 release notes"><form method="dialog"><strong>SkyPeek News</strong><button autofocus>Close ×</button></form>
+<article><p class="news-date">Release notes · <time dateTime="2026-12-14">December 14, 2026</time></p><h1>SkyPeek 1.8 makes winter forecasts easier to read</h1><p>Will it snow on the drive home? In SkyPeek 1.8, you can check the whole afternoon without opening each hour. The forecast now keeps snow, rain and wintry mix in view alongside temperature, wind and precipitation chances.</p><h2>What does the percentage mean?</h2><p>In Fairbanks this morning, the 8 AM forecast showed <strong>Light Snow</strong> and <strong>Precip. 84%</strong>. The National Weather Service expected light snow and gave an 84% chance of precipitation of any kind. Those are two different pieces of information.</p><p>When a connected WeatherAPI forecast provides a separate snow chance, you’ll see it labeled <strong>Snow</strong> alongside the rain chance. You can still tap an hour to see where the numbers came from.</p><h2>Pick a day, then a time</h2><p>Open <strong>Look Ahead</strong> to compare Saturday and Sunday side by side. Weekend Planner weighs temperature, wind and precipitation to suggest a three-hour stretch outdoors. If another suitable window is available, you’ll see a backup too.</p><p>Planning further out? Switch to <strong>10 Day</strong> to scan conditions, highs, lows and precipitation chances. SkyPeek remembers your tab and selected date when you come back during the same visit.</p><h2>From a warning to the map and back</h2><p>Open an alert, choose <strong>View on radar</strong>, then use your browser’s Back button to return to that warning. If the alert has dropped off the latest list, SkyPeek tells you what changed.</p><h2>Finding your way on a phone</h2><p>On taller phones, Today, Hourly, Radar and Alerts are one tap away along the bottom. Open <strong>More</strong> for Look Ahead, saved places, Settings and SkyPeek News. Short screens keep the compact menu to leave room for the map.</p><p>We also added a backup for setup progress to help Safari remember when you’ve finished or skipped the welcome tour. Clearing all site data still resets setup.</p></article>
+</dialog>
+<script>
+const features=[
+['Today','release-today.png','Start with the temperature, conditions and a short outlook for the rest of your day.','Tap the city to switch locations.'],
+['Hourly','release-snow.png','See when snow is expected and how likely precipitation is, hour by hour.','Tap an hour to check which sources supplied its forecast.'],
+['10 Day','release-days.png','Compare highs, lows and precipitation chances for the days ahead.','Open a day for details, then come back to the same date during your visit.'],
+['Weekend Planner','release-weekend.png','Compare Saturday and Sunday and look for a three-hour window outdoors.','Check the backup time if the first suggestion doesn’t suit your plans.'],
+['Radar','../../public/onboarding/radar-mobile.jpg','Follow precipitation across the map and see how it has moved.','Drag the timeline to inspect a single frame.'],
+['SpotCheck','../../public/onboarding/radar-mobile.jpg','Check the weather at a specific point on the radar map.','Choose SpotCheck and select a point. Use Cancel SpotCheck to leave the map as it was.'],
+['Alerts','../../public/onboarding/alerts-mobile.jpg','Read a warning, check the timeline and locate the affected area.','Use View on radar, then Back to return to the warning.']]
+const $=s=>document.querySelector(s)
+features.forEach(([name,file,about,tip],i)=>{
+ const b=document.createElement('button')
+ b.textContent=name
+ b.onclick=()=>{
+ document.querySelectorAll('.choices button').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
+ $('figure').classList.toggle('spot',name==='SpotCheck')
+ $('#preview').src=file
+ $('#preview').alt=name+' screen example'
+ $('figcaption').textContent='Example · '+name
+ $('#about').textContent=about
+ $('#tip').textContent='Tip · '+tip
+ }
+ $('.choices').append(b)
+})
+$('.choices button:nth-child(2)').click()
+$('dialog').onclose=()=>{$('dialog').scrollTop=0}
+</script></body></html>

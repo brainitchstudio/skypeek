@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
+import { featureFromURL, type Feature } from './Explore';
 import { Switcher } from './Switcher';
 import { MobileNav } from './MobileNav';
 import { LocationWelcome, TOUR_STEPS, WelcomeTour, WhatsNew } from './Onboarding';
@@ -40,6 +41,7 @@ function Shell() {
     const start = weather.forecast?.hours[i]?.start;
     selectHour(start ? { place: place.id, start } : null);
   };
+  const [setupChecked, setSetupChecked] = useState(false);
   const [intro, setIntro] = useState<'location' | 'tour' | 'release' | null>(null);
   const [preview, setPreview] = useState(false);
   const [resume, setResume] = useState(false);
@@ -73,6 +75,7 @@ function Shell() {
   }, [santaOpen, s.screen, set]);
 
   useEffect(() => {
+    setSetupChecked(true);
     let cookies = '';
     try { cookies = document.cookie; } catch { /* cookies blocked */ }
     const backup = readWelcomeCookie(cookies);
@@ -158,6 +161,32 @@ function Shell() {
     if (screen !== s.screen) setDirection(order.indexOf(screen) >= order.indexOf(s.screen) ? 1 : -1);
     set({ screen, ...extra });
   };
+  const openFeature = (feature: Feature | 'guide') => {
+    if (feature === 'weekend' || feature === 'ten-day') {
+      setLook(previous => ({ ...previous, tab: feature }));
+      nav('days');
+    } else {
+      nav(feature === 'spot' ? 'radar' : feature);
+    }
+  };
+  // Keep the requested tool through first-run setup, then consume the link once.
+  const [destination, setDestination] = useState(() => featureFromURL());
+  useEffect(() => {
+    if (!setupChecked || !destination || intro) return;
+    openFeature(destination);
+    if (destination === 'guide') requestAnimationFrame(() => {
+      const local = document.querySelector<HTMLDetailsElement>('#how details');
+      if (local) {
+        local.open = true;
+        local.scrollIntoView();
+      }
+    });
+    setDestination(undefined);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('view');
+    window.history.replaceState(window.history.state, '', url);
+  }, [setupChecked, destination, intro]);
+
   const rememberVersion = () => {
     try { localStorage.setItem(VERSION_KEY, APP_VERSION); } catch { /* private browsing may block storage */ }
     rememberWelcome(APP_VERSION);
@@ -214,7 +243,7 @@ function Shell() {
       {visibleScreen === 'alerts' && <AlertsScreen {...common} />}
       {visibleScreen === 'alertDetail' && <AlertDetailScreen {...common} />}
       {visibleScreen === 'santa' && <SantaScreen place={place} />}
-      {visibleScreen === 'guide' && <GuideScreen {...common} />}
+      {visibleScreen === 'guide' && <GuideScreen {...common} onOpen={openFeature} />}
       {visibleScreen === 'settings' && <SettingsScreen {...common} gpsError={gpsError} onReplayTour={() => startTour(true)} onShowWhatsNew={() => setIntro('release')} />}
       <div className="switcher-wrap">
         <Switcher

@@ -5,7 +5,7 @@ import type { Place } from '@/lib/types';
 
 export const NAV_ITEMS: [Exclude<Screen, 'alertDetail'>, string, LucideIcon][] = [
   ['today', 'Today', Sun], ['hourly', 'Hourly', ChartNoAxesColumn], ['days', 'Look Ahead', CalendarDays],
-  ['radar', 'Radar', Radar], ['alerts', 'Alerts', TriangleAlert], ['santa', 'Santa Tracker', Gift], ['guide', 'How it works', BookOpen], ['settings', 'Settings', Settings],
+  ['radar', 'Radar', Radar], ['alerts', 'Alerts', TriangleAlert], ['santa', 'Santa Tracker', Gift], ['guide', 'Explore SkyPeek', BookOpen], ['settings', 'Settings', Settings],
 ];
 
 export function Switcher({ active, badge, onSelect, place, santaOpen }: {

@@ -8,6 +8,13 @@ export type Release = { version: string; title: string; changes: string[] };
 // visitor are shown together the next time they open the app.
 export const RELEASES: Release[] = [
   {
+    version: '1.8.1',
+    title: 'Explore SkyPeek',
+    changes: [
+      'Find SkyPeek News, a tour of the forecast tools and the weather guide together in Explore SkyPeek. On phones, open More or the compact menu.',
+    ],
+  },
+  {
     version: '1.8.0',
     title: 'More forecast details at a glance',
     changes: [

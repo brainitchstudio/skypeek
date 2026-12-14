@@ -1,21 +1,15 @@
-import { ArrowRight, BookOpen, CloudRain, RadioTower, SearchCheck } from 'lucide-react';
+import { ArrowRight, ChevronDown, CloudRain, RadioTower, SearchCheck } from 'lucide-react';
+import { Explore, type Feature } from '@/components/Explore';
 import { clock, temp } from '@/lib/format';
 import { useSettings } from '@/lib/settings';
 import { PROVIDER_NAMES } from '@/weather/service';
 import type { ScreenProps } from './shared';
 
-const sections = [
-  ['guide-example', 'Your location'],
-  ['guide-forecast', 'Forecasts'],
-  ['guide-radar', 'Radar'],
-  ['guide-sources', 'Data sources'],
-] as const;
-
 function External({ href, children }: { href: string; children: React.ReactNode }) {
   return <a href={href} target="_blank" rel="noreferrer">{children}<span aria-hidden="true"> ↗</span></a>;
 }
 
-export function GuideScreen({ weather, place, nav }: ScreenProps) {
+export function GuideScreen({ weather, place, nav, onOpen }: ScreenProps & { onOpen: (feature: Feature) => void }) {
   const { s } = useSettings();
   const forecast = weather.forecast;
   const zone = forecast?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -28,16 +22,9 @@ export function GuideScreen({ weather, place, nav }: ScreenProps) {
   const rainMeaning = hour?.popKind === 'rain' ? 'rain only, one hour' : hour?.popKind === '3h' ? 'any precipitation, three hours' : 'any precipitation, one hour';
 
   return <div className="screen guide">
-    <div className="guide-shell">
-      <header className="guide-hero">
-        <span className="guide-eyebrow"><BookOpen size={17} aria-hidden="true" /> HOW SKY PEEK WORKS</span>
-        <h1>Where the weather<br /><em>comes from.</em></h1>
-        <p>Here’s which data Sky Peek uses, how it chooses a forecast value, and what the radar layers mean. The examples below use {place.name}.</p>
-        <div className="guide-hero-actions"><button type="button" onClick={() => nav('hourly')}>Inspect an hour <ArrowRight size={17} aria-hidden="true" /></button><button type="button" onClick={() => nav('radar')}>Open radar <ArrowRight size={17} aria-hidden="true" /></button></div>
-      </header>
-
-      <nav className="guide-jump" aria-label="On this page">{sections.map(([id, label]) => <button type="button" key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ block: 'start' })}>{label}</button>)}</nav>
-
+    <Explore onOpen={onOpen}>
+      <details>
+        <summary>Your forecast in {place.name}<ChevronDown aria-hidden /></summary>
       <section id="guide-example" className="guide-section">
         <div className="guide-section-title"><span>01 / YOUR LOCATION</span><h2>What Sky Peek is showing now</h2><p>These values come from the forecast currently loaded for {place.name}.{weather.updatedAt ? ` Forecast data was last fetched at ${clock(weather.updatedAt, zone)}.` : ''}{weather.staleSince ? ' The forecast may be out of date.' : ''}</p></div>
         <div className="guide-example-grid">
@@ -49,7 +36,10 @@ export function GuideScreen({ weather, place, nav }: ScreenProps) {
         <div className="guide-callout"><SearchCheck size={22} aria-hidden="true" /><p><strong>One label does not cover every number.</strong> Sky Peek can take temperature, wind, and precipitation chance from different eligible sources. The hourly source line is not a field-by-field list.</p></div>
         {!!weather.sources.length && <div className="guide-status"><h3>Source status for this location</h3><div>{weather.sources.map(source => <p key={source.provider}><strong>{source.name}</strong><span>{source.role}</span><small>{source.note}</small></p>)}</div><small>“Primary” and “Challenger” describe source preference. Check each status note for errors or missing updates; a listed source may not have supplied any value above.</small></div>}
       </section>
+      </details>
 
+      <details>
+        <summary>How SkyPeek chooses a forecast<ChevronDown aria-hidden /></summary>
       <section id="guide-forecast" className="guide-section">
         <div className="guide-section-title"><span>02 / FORECASTS</span><h2>How a value gets onto the screen</h2><p>Sky Peek reads several feeds. It checks each value before deciding what to show.</p></div>
         <ol className="guide-flow">
@@ -65,7 +55,10 @@ export function GuideScreen({ weather, place, nav }: ScreenProps) {
         </div>
         <p className="guide-small-note">In the 10 Day view, an NWS day’s precipitation number is the larger of the day and night period chances when both are available. It is not a separate 24-hour probability.</p>
       </section>
+      </details>
 
+      <details>
+        <summary>Reading radar imagery<ChevronDown aria-hidden /></summary>
       <section id="guide-radar" className="guide-section">
         <div className="guide-section-title"><span>03 / RADAR</span><h2>What the radar map shows</h2><p>Start with the source and time on the map. An observed scan, a model forecast, and a live overlay can appear together, but they describe different moments.</p></div>
         <div className="guide-radar-grid">
@@ -78,7 +71,10 @@ export function GuideScreen({ weather, place, nav }: ScreenProps) {
         <div className="guide-practice"><h3>Try it on the map</h3><ol><li>Go to the latest observed scan and read its source and time.</li><li>Select a NOAA station. Compare its reflectivity and velocity views.</li><li>Move to an HRRR frame and read its model run and forecast lead.</li></ol></div>
         <button type="button" className="guide-inline-action" onClick={() => nav('radar')}>Explore the radar <ArrowRight size={16} aria-hidden="true" /></button>
       </section>
+      </details>
 
+      <details>
+        <summary>Data sources and credits<ChevronDown aria-hidden /></summary>
       <section id="guide-sources" className="guide-section guide-sources">
         <div className="guide-section-title"><span>04 / DATA SOURCES</span><h2>Data sources and further reading</h2><p>These organizations provide the forecasts, observations, maps, and radar products described above. The full credits are in Settings.</p></div>
         <div className="guide-source-list">
@@ -93,6 +89,7 @@ export function GuideScreen({ weather, place, nav }: ScreenProps) {
         </div>
         <button type="button" className="guide-inline-action" onClick={() => nav('settings', { setTab: 'data' })}>View all data credits <ArrowRight size={16} aria-hidden="true" /></button>
       </section>
-    </div>
+      </details>
+    </Explore>
   </div>;
 }

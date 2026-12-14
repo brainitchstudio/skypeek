@@ -1,0 +1,81 @@
+@font-face { font-family: ExploreSpectral; src: url('/fonts/spectral-500.ttf') format('truetype'); font-display: swap; font-weight: 500; }
+.explore-public, .screen.guide { background: #fafbf9; color: #162f40; }
+.explore-public { min-height: 100dvh; }
+.explore { width: min(1100px, 89%); margin: auto; padding: 40px 0 110px; }
+.explore a { color: inherit; text-decoration: none; }
+.explore header, .explore nav, .explore-list button, .explore summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.explore header a, .explore nav :is(a,button), .explore-lead span, .explore-copy :is(a,button), .explore-local { display: inline-flex; gap: 7px; align-items: center; min-height: 44px; font-size: 16px; font-weight: 600; }
+.explore h1 { font-size: clamp(34px,5vw,60px); line-height: 1; letter-spacing: -.065em; font-weight: 600; }
+.explore nav { justify-content: flex-start; gap: clamp(14px,3vw,36px); margin-top: 22px; padding: 3px 0; border-block: 1px solid #bccbd2; }
+.explore :is(a,button):hover:not(.explore-lead,.explore-list button), .explore-lead:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.explore-lead { display: grid; align-items: center; gap: 5%; grid-template-columns: 51% 1fr; padding: clamp(24px,4vw,54px) 0; }
+.explore-lead .winter-cover { width: 100%; display: block; border-radius: 6px; }
+.explore .news-date { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: 14px; font-weight: 600; color: #18628d; }
+.explore .news-date time { font-weight: 400; color: #536576; }
+.explore-lead h2, .explore-copy h3 { font: 500 clamp(36px,4vw,53px)/1.04 ExploreSpectral,Georgia,serif; letter-spacing: -.05em; margin: 18px 0 14px; text-wrap: balance; }
+.explore-lead h2 + p, .explore-copy p, .explore details > p { font-size: 18px; line-height: 1.5; color: #425566; max-width: 66ch; }
+.explore-lead span, .explore-copy :is(a,button), .explore .explore-local { margin-top: 14px; color: #125e89; }
+.explore > section { border-top: 2px solid; padding-top: 26px; scroll-margin-top: 15px; }
+.explore > section > h2 { font-size: clamp(31px,4vw,44px); line-height: 1.1; letter-spacing: -.055em; font-weight: 600; margin-bottom: 28px; }
+.explore-tour { display: grid; grid-template-columns: 24% 1fr 29%; gap: 5%; margin-bottom: 56px; }
+.explore-list button { width: 100%; padding: 15px 0; border-bottom: 1px solid #cad6d9; font-size: 18px; }
+.explore-list button[aria-pressed=true], .explore-list button:hover { color: #115e8d; font-weight: 600; }
+.explore-copy h3 { font-size: clamp(32px,3.3vw,43px); }
+.explore figure { margin: 0; text-align: center; color: #516674; font-size: 14px; }
+.explore figure button { width: min(100%,224px); cursor: zoom-in; }
+.explore figure button > span:last-child { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.explore figure button > span:first-child, .explore-preview > span { display: block; position: relative; }
+.explore figure img { display: block; width: 100%; border: 1px solid #b9cbd2; border-radius: 16px; }
+.explore .spot-preview::after { content: ''; position: absolute; left: 75%; top: 28%; transform: translate(-50%,-50%); width: 28px; height: 28px; border: 3px solid #176899; border-radius: 50%; }
+.explore details { border-top: 1px solid #cad6d9; padding-bottom: 0; }
+.explore summary { cursor: pointer; font-size: 19px; font-weight: 500; padding: 20px 0; list-style: none; }
+.explore summary::-webkit-details-marker { display: none; }
+.explore summary svg { flex: none; width: 21px; }
+.explore details[open] summary svg { transform: rotate(180deg); }
+.explore details[open] { padding-bottom: 28px; }
+.explore .guide-section { padding: 0; }
+.explore .guide-section-title > span { display: none; }
+.explore .guide-section-title h2 { font-size: 28px; }
+@media (max-width: 800px) {
+  .explore { padding-top: 24px; }
+  .explore-lead { grid-template-columns: 1fr; gap: 22px; }
+  .explore-lead .winter-cover { max-height: 330px; object-fit: cover; }
+  .explore-tour { grid-template-columns: 1fr min(39%,220px); gap: 24px 6%; }
+  .explore-list { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 0 17px; border-block: 1px solid #cad6d9; }
+  .explore-list button { font-size: 16px; width: auto; border: 0; min-height: 44px; padding: 8px 0; }
+  .explore-list button[aria-pressed=true] { box-shadow: inset 0 -3px #125e89; }
+  .explore-list button svg { display: none; }
+  .explore-copy h3 { margin-top: 0; font-size: clamp(26px,5vw,34px); }
+  .explore-copy p { font-size: 16px; }
+  .explore-copy :is(a,button) { font-size: 15px; }
+  .explore-copy svg { flex: none; }
+}
+@media (max-width: 540px) {
+  .explore header a, .explore nav :is(a,button) { font-size: 14px; gap: 3px; }
+  .explore header a { flex: none; }
+  .explore-public h1 { font-size: clamp(24px,7vw,30px); }
+  .explore nav { margin-top: 16px; }
+  .explore .news-date { font-size: 13px; }
+  .explore-lead h2 { font-size: 34px; margin: 14px 0 10px; }
+  .explore-lead h2 + p { font-size: 17px; }
+  .explore-tour { margin-bottom: 32px; }
+}
+@media (max-width: 700px) and (max-height: 549px) {
+  .guide .explore header { padding-right: 58px; }
+}
+@media (prefers-reduced-motion: reduce) { .screen.guide { scroll-behavior: auto; } }
+
+.explore-select { display: none; }
+.explore-preview { width: min(400px,94vw); max-height: 92dvh; padding: 0; border: 0; border-radius: 14px; color: inherit; overscroll-behavior: contain; }
+.explore-preview form { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 16px; background: white; border-bottom: 1px solid #cad6d9; }
+.explore-preview form button { display: grid; place-items: center; width: 44px; height: 44px; }
+.explore-preview::backdrop { background: #0b1e2dcc; }
+.explore-preview img { display: block; width: 100%; }
+.explore summary { overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .explore-tour .explore-list { display: none; }
+  .explore-select { display: block; grid-column: 1/-1; width: 100%; font: inherit; font-weight: 600; color: inherit; background: white; border: 1px solid #90a9b5; border-radius: 7px; padding: 12px; }
+  .explore .explore-tour { gap: 18px 5%; }
+  .explore #features h2 { margin-bottom: 16px; }
+  .explore-copy h3 { font-size: 25px; }
+}
