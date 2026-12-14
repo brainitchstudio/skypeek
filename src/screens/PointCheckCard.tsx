@@ -140,8 +140,9 @@ const Hour = ({ hour, units }: { hour: Loaded<PointHour>; units: Units }) => (
   hour.state === 'loading' ? <>Checking…</> : hour.state === 'unavailable' ? <>{hour.reason}</> : (
     <dl>
       <Row label={zoned(new Date(hour.value.startTime), Intl.DateTimeFormat().resolvedOptions().timeZone)}>{temp(hour.value.tempF, units)}</Row>
-      <Row label="Wind">{hour.value.wind}</Row>
-      <Row label="Rain chance">{hour.value.rainPct === null ? NA : `${hour.value.rainPct}%`}</Row>
+      <Row label="Conditions">{hour.value.condition || NA}</Row>
+      <Row label="Wind">{hour.value.wind || NA}</Row>
+      <Row label="Precipitation">{percent(hour.value.precipPct)}</Row>
     </dl>
   )
 );

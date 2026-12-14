@@ -13,6 +13,7 @@ export type Hour = {
   isDaytime: boolean;
   pop: number | null; // null means no source gave one, not 0%
   /** Set when `pop` isn't a normal one-hour chance of any precipitation. */
+  snowPct?: number;
   popKind?: 'rain' | '3h';
   windMph: number | null;
   agreement?: Agreement;
@@ -34,6 +35,8 @@ export type Day = {
   icon: IconKind;
   pop: number | null;
   windMph: number | null;
+  condition?: string;
+  nightSummary?: string;
   summary: string;
   source?: string; // who wrote this day's text
   highFrom?: string; // who the high came from, when that's someone else

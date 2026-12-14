@@ -55,3 +55,33 @@ describe('weekend planner', () => {
     expect(plan.windows).toEqual([]);
   });
 });
+
+describe('outdoor timing across weekend boundaries', () => {
+  const days = [day('2026-11-28', 5), day('2026-11-29', 40)];
+  const hours = [10, 11, 12].map(h => hour('2026-11-28T' + h + ':00:00Z', 5));
+  const start = new Date('2026-11-28T09:00:00Z');
+
+  it('supports rest of Sunday without reintroducing Saturday', () => {
+    const plan = weekendPlan(days, [], 'UTC', new Date('2026-11-29T08:00:00Z'), [], true);
+    expect(plan?.days).toEqual([days[1]]);
+  });
+
+  it('expires a window and stops ranking Saturday after outdoor hours', () => {
+    expect(weekendPlan(days, hours, 'UTC', start)?.windows).toHaveLength(1);
+    const late = weekendPlan(days, hours, 'UTC', new Date('2026-11-28T21:00:00Z'));
+    expect(late?.windows).toHaveLength(0);
+    expect(late?.bestDay).toBeNull();
+  });
+
+  it('separates incomplete coverage from unsuitable conditions', () => {
+    const rainOnly = hours.map(h => ({ ...h, popKind: 'rain' as const }));
+    expect(weekendPlan(days, rainOnly, 'UTC', start)).toMatchObject({ hasHourly: true, usableDates: [], windows: [] });
+    const ice = hours.map(h => ({ ...h, condition: 'Freezing Rain' }));
+    expect(weekendPlan(days, ice, 'UTC', start)).toMatchObject({ usableDates: [days[0].date], windows: [], bestDay: null });
+  });
+});
+
+it('does not describe a warmer but wetter weekend day as similar on score alone', () => {
+  const days = [{ ...day('2026-11-28', 5), hiF: 35 }, day('2026-11-29', 20)];
+  expect(weekendPlan(days, [], 'UTC', new Date('2026-11-27T12:00Z'))?.comparable).toBe(false);
+});

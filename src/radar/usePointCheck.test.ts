@@ -31,7 +31,7 @@ const ok = <T,>(v: T) => async () => v;
 const fails = (m: string) => async () => { throw new Error(m); };
 const pending = () => new Promise<never>(() => {});
 const never = new AbortController().signal;
-const hour: PointHour = { startTime: '', tempF: 70, wind: '', rainPct: null, condition: '' };
+const hour: PointHour = { startTime: '', tempF: 70, wind: '', precipPct: null, condition: '' };
 const forecast = { run: NOW, steps: [] };
 
 describe('resolveStormObject', () => {

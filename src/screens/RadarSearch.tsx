@@ -1,5 +1,5 @@
 import { Search, Star, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { looksLikeStreetAddress } from '@/lib/address';
 import { findSaved, orderPlaces, savePlace, toggleFavorite } from '@/lib/places';
 import { searchAddress } from '@/lib/searchAddress';
@@ -13,10 +13,11 @@ export function RadarSearch({ onPick, onClose }: { onPick: (p: Place) => void; o
   const [picked, setPicked] = useState(false);
   const [selected, setSelected] = useState<Place | null>(null);
   const requestId = useRef(0);
+  useEffect(() => () => { requestId.current++; }, []);
   const [addressResults, setAddressResults] = useState<Place[]>([]);
   const [addressStatus, setAddressStatus] = useState<'idle' | 'searching' | 'done' | 'failed'>('idle');
   const addressQuery = looksLikeStreetAddress(query);
-  const { results: cityResults, status: cityStatus } = usePlaceSearch(picked || addressQuery ? '' : query);
+  const { results: cityResults, status: cityStatus, retry } = usePlaceSearch(picked || addressQuery ? '' : query);
   const results = picked && selected ? [selected] : addressQuery ? addressResults : cityResults;
   const status = addressQuery ? addressStatus : cityStatus;
 
@@ -56,7 +57,6 @@ export function RadarSearch({ onPick, onClose }: { onPick: (p: Place) => void; o
           aria-label="City, ZIP, or US street address"
           onChange={e => { requestId.current++; setQuery(e.target.value); setPicked(false); setSelected(null); setAddressResults([]); setAddressStatus('idle'); }}
           onKeyDown={e => {
-            if (e.key === 'Escape') onClose();
             if (e.key === 'Enter') {
               if (addressQuery && !picked) void lookupAddress();
               else if (results[0]) pick(results[0]);
@@ -81,7 +81,7 @@ export function RadarSearch({ onPick, onClose }: { onPick: (p: Place) => void; o
                 <span>{p.name}</span><span className="region">{p.region}</span>
               </button>
               <button type="button" className="main" onClick={() => {
-                set(c => ({ places: savePlace(c.places, p), defaultPlace: findSaved(c.places, p)?.id ?? p.id, gps: false }));
+                set(c => ({ places: savePlace(c.places, p), defaultPlace: findSaved(c.places, p)?.id ?? p.id, viewingPlace: null, gps: false }));
                 onClose();
               }}>Make main</button>
               <button type="button" className="save" onClick={() => set(c => ({ places: savePlace(c.places, p) }))}
@@ -93,8 +93,8 @@ export function RadarSearch({ onPick, onClose }: { onPick: (p: Place) => void; o
             </div>
           ))}
           {!results.length && !picked && (
-            <div className="note">
-              {status === 'failed' ? 'Search isn’t available right now.' : status === 'done' ? 'No US places found.' : addressQuery && status === 'idle' ? '' : 'Searching…'}
+            <div className="note" role="status">
+              {status === 'failed' ? <>Search unavailable. <button type="button" onClick={() => addressQuery ? void lookupAddress() : retry()}>Try again</button></> : status === 'done' ? 'No US places found.' : addressQuery && status === 'idle' ? '' : 'Searching…'}
             </div>
           )}
         </div>

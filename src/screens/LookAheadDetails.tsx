@@ -38,7 +38,7 @@ export function LookAheadDetails({ place, forecast, change }: { place: Place; fo
     : new Date(`${raw}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   return <section className="look-ahead-details" aria-label="More ways to look ahead">
-    <div className="weekend-section-heading"><span>MORE TO EXPLORE</span><strong>Details for your plans</strong></div>
+    <div className="weekend-section-heading"><span>MORE TO EXPLORE</span><strong>Today and the next 24 hours</strong></div>
     <div className="look-ahead-detail-grid">
       {s.showPhotoSky && <article className="look-ahead-detail-card">
         <span className="detail-kicker">PHOTO &amp; SKY</span><h2>Light and clouds</h2>
@@ -64,8 +64,8 @@ export function LookAheadDetails({ place, forecast, change }: { place: Place; fo
           : !change.before ? <p>This browser is saving a baseline for this location. Come back after a fresh forecast to see what changed.</p>
             : Date.parse(change.current.fetchedAt) <= Date.parse(change.before.fetchedAt) ? <p>No newer forecast has been fetched since your last look.</p>
             : change.changes.length ? <ul>{change.changes.map(item => <li key={item.key}><span>{label(item.label.split(' ')[0])} {item.label.slice(item.label.indexOf(' ') + 1)}</span><strong>{value(item.before, item.unit)} → {value(item.after, item.unit)}</strong></li>)}</ul>
-              : <p>No comparable temperature, rain chance, or wind changes meet the display thresholds yet.</p>}
-        <small className="detail-source">Compares the same forecast dates and hours saved in this browser with the current Sky Peek forecast. Shows up to five changes of at least 1°F, 5 daily rain-chance points, 2 mph wind, or 10 hourly rain-chance points. Earlier forecast: {change.before ? new Date(change.before.fetchedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: forecast.timeZone }) : 'not saved yet'}.</small>
+              : <p>No comparable temperature, precipitation chance, or wind changes meet the display thresholds yet.</p>}
+        <small className="detail-source">Compares the same forecast dates and hours saved in this browser with the current Sky Peek forecast. Shows up to five changes of at least 1°F, 5 daily precipitation-chance points, 2 mph wind, or 10 hourly precipitation-chance points. Earlier forecast: {change.before ? new Date(change.before.fetchedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: forecast.timeZone }) : 'not saved yet'}.</small>
       </article>}
     </div>
   </section>;

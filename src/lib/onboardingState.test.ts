@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasChosenLocation, hasCompletedTour, markLocationChosen, markTourComplete, TOUR_KEY } from './onboardingState';
+import { readWelcomeCookie, hasChosenLocation, hasCompletedTour, markLocationChosen, markTourComplete, TOUR_KEY } from './onboardingState';
 
 function storage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
@@ -50,4 +50,9 @@ describe('onboarding completion', () => {
     expect(hasChosenLocation(saved)).toBe(true);
     expect(hasCompletedTour(saved)).toBe(false);
   });
+});
+
+it('reads only the exact first-party welcome marker', () => {
+  expect(readWelcomeCookie('other-sky-peek-welcome=1; sky-peek-welcome=1.7.2')).toBe('1.7.2');
+  expect(readWelcomeCookie('other-sky-peek-welcome=1')).toBe('');
 });

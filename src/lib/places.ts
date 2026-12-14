@@ -15,3 +15,20 @@ export function toggleFavorite(places: Place[], p: Place) {
   if (!saved) return [...places, { ...p, favorite: true }];
   return places.map(x => (x === saved ? { ...x, favorite: !x.favorite } : x));
 }
+
+type SavedLocations = { places: Place[]; defaultPlace: string; viewingPlace: string | null };
+
+export function removeSaved(s: SavedLocations, id: string) {
+  if (id === s.defaultPlace || s.places.length <= 1) return {};
+  return {
+    places: s.places.filter(p => p.id !== id),
+    viewingPlace: s.viewingPlace === id ? null : s.viewingPlace,
+  };
+}
+
+export function restoreSaved(s: SavedLocations, place: Place, index: number, wasViewing: boolean) {
+  const existing = findSaved(s.places, place);
+  const places = [...s.places];
+  if (!existing) places.splice(index, 0, place);
+  return { places, viewingPlace: wasViewing && !s.viewingPlace ? (existing ?? place).id : s.viewingPlace };
+}

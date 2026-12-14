@@ -26,6 +26,7 @@ export function DockTool({ label, ariaLabel, icon: Icon, tone, open = false, tog
         {...(toggle ? { 'aria-pressed': on } : { 'aria-expanded': open })}
         className={`${on ? 'on' : ''}${open ? ' open' : ''}`} onClick={onClick}>
         <Icon size={21} strokeWidth={1.9} aria-hidden />
+        {toggle && on && <span className="tool-enabled" aria-hidden><Check size={12} strokeWidth={3} /></span>}
         {children}
       </button>
       {!open && <span className="tip">{on ? `${label} · On` : label}</span>}
@@ -49,6 +50,7 @@ export function DockCheck({ label, checked, onToggle }: { label: string; checked
   return (
     <button type="button" className="dock-check" aria-pressed={checked} onClick={onToggle}>
       <span>{label}</span>
+      <span className="layer-state" aria-hidden>{checked ? 'On' : 'Off'}</span>
       <i className={checked ? 'checked' : ''}>{checked && <Check size={12} strokeWidth={3} aria-hidden />}</i>
     </button>
   );

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dedupeCells, followWarning, getGrid, getPointAlerts, getStormReports, gridPoints, lightningTiles, mapStormCells, mapStormReports } from './layers';
+import { dedupeCells, followWarning, getGrid, getPointWeather, getPointAlerts, getStormReports, gridPoints, lightningTiles, mapStormCells, mapStormReports } from './layers';
 import { bench, RateLimitError, resetBudget } from './budget';
 
 const NOW = Date.parse('2026-11-05T06:40:00Z');
@@ -161,5 +161,19 @@ describe('radar surface guardrails', () => {
     expect(validRadarWeather({ ...good, wind_speed_10m: null as unknown as number })).toBe(false);
     expect(validRadarWeather({ ...good, wind_speed_10m: Infinity })).toBe(false);
     expect(validRadarWeather({ ...good, wind_direction_10m: 361 })).toBe(false);
+  });
+});
+
+describe('map precipitation', () => {
+  afterEach(() => { vi.unstubAllGlobals(); resetBudget(); });
+  it('preserves each hour, zero, and missing values separately', async () => {
+    resetBudget();
+    const response = (values: (number | null)[]) => new Response(JSON.stringify({
+      current: { temperature_2m: 30, apparent_temperature: 25, weather_code: 71, wind_speed_10m: 7, wind_direction_10m: 10 },
+      hourly: { time: [NOW / 1000, NOW / 1000 + 3600], precipitation_probability: values },
+    }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response([0, 90])).mockResolvedValueOnce(response([null, -1])));
+    expect((await getPointWeather(41, -88)).precipitation).toEqual([{ at: NOW, chance: 0 }, { at: NOW + 3600000, chance: 90 }]);
+    expect((await getPointWeather(41, -88)).precipitation.map(p => p.chance)).toEqual([null, null]);
   });
 });

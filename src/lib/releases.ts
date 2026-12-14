@@ -8,6 +8,16 @@ export type Release = { version: string; title: string; changes: string[] };
 // visitor are shown together the next time they open the app.
 export const RELEASES: Release[] = [
   {
+    version: '1.8.0',
+    title: 'More forecast details at a glance',
+    changes: [
+      'See hourly snow chances when available, compare the next ten days, and find a three-hour window for weekend plans.',
+      'On taller phones, tap More for Look Ahead, saved places and Settings. Alerts opens directly from the bottom bar.',
+      'Open a warning on Radar and use Back to return to its details.',
+      'Sky Peek now keeps a backup of setup progress to help prevent repeated welcome tours.',
+    ],
+  },
+  {
     version: '1.7.2',
     title: 'Sky Peek is open',
     changes: [

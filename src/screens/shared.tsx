@@ -3,14 +3,14 @@ import type { Hour, Place } from '@/lib/types';
 import type { Weather } from '@/lib/useWeather';
 import { PROVIDER_NAMES } from '@/weather/service';
 
-const KIND = { rain: 'Rain chance counts rain only.', '3h': 'Rain chance covers a 3-hour window.' };
+const KIND = { rain: 'Rain chance counts rain only.', '3h': 'Precipitation chance covers a 3-hour window.' };
 
 /** Where one hour's numbers came from, in words. */
 export function hourSources(h: Hour): string {
   const list = h.sources?.length
     ? h.sources.map(x => `${PROVIDER_NAMES[x.provider]} ${Math.round(x.weight * 100)}%`).join(', ')
     : 'National Weather Service';
-  const notes = [h.popKind ? KIND[h.popKind] : '', h.flags?.includes('interpolated') ? 'Some values are estimated between 3-hour forecasts.' : ''].filter(Boolean);
+  const notes = [h.snowPct != null ? "Snow chance from WeatherAPI." : "", h.popKind ? KIND[h.popKind] : '', h.flags?.includes('interpolated') ? 'Some values are estimated between 3-hour forecasts.' : ''].filter(Boolean);
   return [`Sources: ${list}.`, ...notes].join(' ');
 }
 
@@ -21,11 +21,11 @@ export type ScreenProps = {
 };
 
 /** Shown in place of a screen until its forecast exists. */
-export function Pending({ weather }: { weather: Weather }) {
+export function Pending({ weather }: { weather: Pick<Weather, 'loading' | 'error' | 'refresh'> }) {
   return (
     <div className="screen pending">
-      {weather.error
-        ? <><div>{weather.error}</div><button type="button" className="link" onClick={weather.refresh}>Try again</button></>
+      {!weather.loading
+        ? <><div role="alert">{weather.error || 'No forecast is available for this location yet.'}</div><button type="button" className="link" onClick={weather.refresh}>Try again</button></>
         : <div className="loading-label" role="status">Loading forecast<span className="loading-dots" aria-hidden="true">…</span></div>}
     </div>
   );
@@ -39,5 +39,5 @@ export function StaleNote({ weather }: { weather: Weather }) {
     : weather.staleSince ? `Forecast from ${weather.staleSince.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. Couldn’t refresh. Try again`
     : weather.error ? 'Couldn’t refresh the forecast. Try again' : null;
   if (!text) return null;
-  return <button type="button" className="stale" onClick={weather.refresh}>{text}</button>;
+  return <button type="button" disabled={weather.loading} className="stale" onClick={weather.refresh}>{weather.loading ? text.replace(/Try again$/, 'Refreshing…') : text}</button>;
 }

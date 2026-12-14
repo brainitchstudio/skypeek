@@ -165,23 +165,27 @@ export function validRadarWeather(c: { temperature_2m: number; wind_speed_10m: n
   return typeof c?.temperature_2m === 'number' && typeof c?.wind_speed_10m === 'number' && typeof c?.wind_direction_10m === 'number' && inLimits('tempC', (c.temperature_2m - 32) / 1.8) && inLimits('windMs', c.wind_speed_10m * 0.44704) && inLimits('windDeg', c.wind_direction_10m);
 }
 
-export type PointWeather = { tempF: number; feelsF: number; code: number; windMph: number; windFrom: number; rainPct: number | null };
+export type PointWeather = { tempF: number; feelsF: number; code: number; windMph: number; windFrom: number; precipitation: { at: number; chance: number | null }[] };
 
-/** Current conditions at any spot, plus the chance of rain over the next hour or so. */
+/** Current conditions at any spot, with separately timestamped hourly precipitation chances. */
 export async function getPointWeather(lat: number, lon: number): Promise<PointWeather> {
   if (!admit('openmeteo')) throw new RateLimitError('openmeteo');
-  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m&hourly=precipitation_probability&forecast_hours=2&temperature_unit=fahrenheit&wind_speed_unit=mph`);
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m&hourly=precipitation_probability&forecast_hours=2&timeformat=unixtime&temperature_unit=fahrenheit&wind_speed_unit=mph`);
   if (r.status === 429) { cooldownFor429('openmeteo', r.headers.get('retry-after')); throw new RateLimitError('openmeteo'); }
   if (!r.ok) throw new Error(`Point failed: ${r.status}`);
   const { current: c, hourly } = (await r.json()) as {
     current: { temperature_2m: number; apparent_temperature: number; weather_code: number; wind_speed_10m: number; wind_direction_10m: number };
-    hourly?: { precipitation_probability?: (number | null)[] };
+    hourly?: { time?: number[]; precipitation_probability?: (number | null)[] };
   };
   if (!validRadarWeather(c) || typeof c.apparent_temperature !== 'number' || !inLimits('tempC', (c.apparent_temperature - 32) / 1.8)) { recordDiagnostic('radar_point', 'Point weather failed validation; no values displayed.'); throw new Error('Point weather failed validation'); }
-  const chances = (hourly?.precipitation_probability ?? []).filter((p): p is number => typeof p === 'number' && inLimits('pop', p / 100));
+  const precipitation = (hourly?.time ?? []).slice(0, 2).flatMap((time, index) => {
+    if (!Number.isFinite(time) || !Number.isFinite(new Date(time * 1000).getTime())) return [];
+    const value = hourly?.precipitation_probability?.[index];
+    return [{ at: time * 1000, chance: typeof value === 'number' && inLimits('pop', value / 100) ? value : null }];
+  });
   return {
     tempF: c.temperature_2m, feelsF: c.apparent_temperature, code: c.weather_code,
-    windMph: c.wind_speed_10m, windFrom: c.wind_direction_10m, rainPct: chances.length ? Math.max(...chances) : null,
+    windMph: c.wind_speed_10m, windFrom: c.wind_direction_10m, precipitation,
   };
 }
 

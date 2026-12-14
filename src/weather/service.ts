@@ -357,6 +357,16 @@ function assemble(req: WeatherRequest, geo: Scope, grid: Scope | null, pt: NwsPo
     forecast = fromCommercial(hourly, c, tz, geo.extended, req.place);
   }
 
+  // Keep phase probabilities separate from the fused precipitation event.
+  const snow = hourly.find(b => b.provider === 'weatherapi' && !ineligible(b, c));
+  if (forecast && snow) {
+    const byTime = new Map(snow.points.map(p => [p.start, p.snowProbability]));
+    for (const hour of forecast.hours) {
+      const probability = byTime.get(Date.parse(hour.start));
+      if (probability != null && probability >= 0 && probability <= 1) hour.snowPct = Math.round(probability * 100);
+    }
+  }
+
   const obs = grid?.batches[key('nws', 'observation')]?.fact ?? null;
   const analyses = usable(geo).flatMap(b => (b.fact ? [{ provider: b.provider, fact: b.fact }] : []));
   const cur = chooseCurrent(obs, analyses, c);

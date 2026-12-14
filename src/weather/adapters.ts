@@ -240,7 +240,7 @@ export const weatherapi: ProviderAdapter = {
       start: h.time_epoch * 1000, end: h.time_epoch * 1000 + HOUR, tempC: num(h.temp_c), dewC: num(h.dewpoint_c),
       windMs: h.wind_kph == null ? null : kphToMs(h.wind_kph), windDeg: num(h.wind_degree), gustMs: h.gust_kph == null ? null : kphToMs(h.gust_kph),
       // chance_of_rain is rain only, and will_it_rain is a yes/no flag, not a 0% or 100% chance.
-      pop: pct(h.chance_of_rain), cloud: pct(h.cloud), text: h.condition?.text ?? '', isDay: h.is_day == null ? null : !!h.is_day,
+      pop: pct(h.chance_of_rain), snowProbability: pct(h.chance_of_snow), cloud: pct(h.cloud), text: h.condition?.text ?? '', isDay: h.is_day == null ? null : !!h.is_day,
     })));
     const days = fd.map((d: any): DayFact => ({
       date: d.date, hiC: num(d.day?.maxtemp_c), loC: num(d.day?.mintemp_c), cond: condOf(d.day?.condition?.text ?? ''), text: d.day?.condition?.text ?? '',

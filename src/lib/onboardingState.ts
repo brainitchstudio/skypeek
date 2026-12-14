@@ -48,3 +48,15 @@ export function hasChosenLocation(storage: Pick<Storage, 'getItem'>): boolean {
 export function markLocationChosen(storage: Pick<Storage, 'setItem'>) {
   storage.setItem(LOCATION_KEY, 'yes');
 }
+
+// Store only the onboarding state, never a location or access token.
+export function readWelcomeCookie(cookies: string) {
+  return cookies.split('; ').find(item => item.startsWith('sky-peek-welcome='))?.split('=')[1] ?? '';
+}
+
+export function rememberWelcome(value: string) {
+  try {
+    document.cookie = 'sky-peek-welcome=' + value + '; Path=/; Max-Age=31536000; SameSite=Lax' +
+      (location.protocol === 'https:' ? '; Secure' : '');
+  } catch { /* Some profiles reject cookies. */ }
+}

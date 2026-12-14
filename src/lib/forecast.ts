@@ -4,6 +4,7 @@ import type { Day, Forecast, Hour, IconKind } from './types';
 export type NwsPeriod = {
   name: string;
   startTime: string;
+  endTime?: string;
   isDaytime: boolean;
   temperature: number;
   windSpeed: string;
@@ -102,6 +103,8 @@ export function mapDays(periods: NwsPeriod[], hours: Hour[], timeZone: string, n
       icon: iconFor(main.shortForecast, main.isDaytime),
       pop: maxOf(day ? pop(day) : null, night ? pop(night) : null),
       windMph: maxOf(day ? parseWind(day.windSpeed) : null, night ? parseWind(night.windSpeed) : null),
+      condition: main.shortForecast,
+      nightSummary: day && night ? night.detailedForecast : undefined,
       summary: main.detailedForecast,
       source: 'National Weather Service',
     };
@@ -133,6 +136,31 @@ const atLeast = (p: number | null, n: number) => p != null && p >= n;
 
 const wetWord = (icon: IconKind) => (icon === 'storm' ? 'Storms' : icon === 'snow' ? 'Snow' : 'Rain');
 
+// The bar follows the first numeric chance shown, never a combined probability.
+export function chanceBar(h: Hour) {
+  return showSnowChance(h) ? h.snowPct : h.pop;
+}
+
+function showSnowChance(h: Hour) {
+  return h.snowPct != null && (h.snowPct > 0 || isSnowForecast(h));
+}
+
+function isSnowForecast(h: Hour) {
+  return /snow|flurr|wintry|blizzard/i.test(h.condition) || (h.icon === 'snow' && !h.condition);
+}
+
+export function chanceLabel(h: Hour) {
+  const label = h.popKind === 'rain' ? 'Rain' : h.popKind === '3h' ? 'Precip. (3h)' : 'Precip.';
+  const chance = label + (h.pop == null ? ' unavailable' : ' ' + h.pop + '%');
+  if (showSnowChance(h)) return 'Snow ' + h.snowPct + '% · ' + chance;
+  return isSnowForecast(h) && h.popKind === 'rain' ? 'Snow chance unavailable · ' + chance : chance;
+}
+
+export function currentForecastHour(start: string, now: number) {
+  const elapsed = now - Date.parse(start);
+  return elapsed >= 0 && elapsed < 3_600_000;
+}
+
 /** One-line outlook for the Hourly header, e.g. "Rain likely 6 – 10 PM." */
 export function hourlyOutlook(hours: Hour[], label: (iso: string) => string): string {
   const next = hours.slice(0, 24);
@@ -140,26 +168,49 @@ export function hourlyOutlook(hours: Hour[], label: (iso: string) => string): st
   const incomplete = next.length < 24 || (Number.isFinite(knownSpan) && knownSpan > 23 * 3_600_000)
     || next.some((h, i) => h.pop == null || (i > 0 && Date.parse(h.start) - Date.parse(next[i - 1].start) > 3_600_000));
   const caveat = incomplete ? ' Some hours are unavailable.' : '';
-  const first = next.findIndex(h => atLeast(h.pop, 50));
+  const likely = (h: Hour) => Math.max(h.snowPct ?? 0, h.pop ?? 0) >= 50;
+  const phase = (h: Hour) => {
+    if (/freezing rain/i.test(h.condition)) return 'Freezing rain';
+    if (/sleet|wintry|rain.*snow|snow.*rain/i.test(h.condition)) return 'Wintry mix';
+    if ((h.snowPct ?? 0) >= 50) return 'Snow';
+    if (h.popKind === 'rain') return 'Rain';
+    if (h.icon === 'snow' && h.snowPct != null) return 'Precipitation';
+    return ['snow', 'rain', 'storm'].includes(h.icon) ? wetWord(h.icon) : 'Precipitation';
+  };
+  const first = next.findIndex(likely);
   if (first < 0) {
+    const wintry = next.find(h => h.icon === 'snow' || (h.snowPct ?? 0) > 0 || /freezing rain/i.test(h.condition));
+    if (wintry) return 'Wintry weather possible around ' + label(wintry.start) + '.' + caveat;
+    if (next.every(h => h.pop == null)) return 'Precipitation chances unavailable.';
+    if (next.some(h => h.popKind)) return 'See individual forecast periods below.' + caveat;
     const peak = Math.max(0, ...next.map(h => h.pop ?? 0));
-    return peak >= 20 ? `Slight chance of rain, up to ${peak}%.${caveat}` : incomplete ? 'No rain indicated in the available hourly forecast. Some hours are unavailable.' : 'Dry for the next 24 hours.';
+    return 'Precipitation chances up to ' + peak + '%.' + caveat;
   }
+  const word = phase(next[first]);
+  if (next[first].popKind === '3h') return 'Precipitation likely in the three-hour period around ' + label(next[first].start) + '.' + caveat;
   let last = first;
-  while (last + 1 < next.length && atLeast(next[last + 1].pop, 50) && !(Date.parse(next[last + 1].start) - Date.parse(next[last].start) > 3_600_000)) last++;
-  const word = wetWord(next[first].icon);
+  const follows = (h: Hour) => Date.parse(h.start) - Date.parse(next[last].start) === 3_600_000;
+  while (last + 1 < next.length) {
+    const h = next[last + 1];
+    if (!follows(h) || h.popKind === '3h' || !likely(h) || phase(h) !== word) break;
+    last++;
+  }
   const end = next[last + 1];
-  const contiguousEnd = end && !(Date.parse(end.start) - Date.parse(next[last].start) > 3_600_000);
-  return `${word} likely ${label(next[first].start)}${contiguousEnd ? ' – ' + label(end.start) : ''}.${caveat}`;
+  const contiguous = end && follows(end);
+  const transition = contiguous && end.popKind !== '3h' && likely(end) && phase(end) !== word;
+  return word + ' likely around ' + label(next[first].start) + (transition ? ', then ' + phase(end).toLowerCase() + ' around ' + label(end.start) : contiguous ? ' until ' + label(end.start) : '') + '.' + caveat;
 }
 
-/** One-line outlook for the 10 Day header. */
 export function dailyOutlook(days: Day[], tempLabel: (f: number) => string): string {
   const wet = days.filter(d => atLeast(d.pop, 50));
   const hi = days.map(d => d.hiF).filter((x): x is number => x != null);
   const range = hi.length ? `Highs ${tempLabel(Math.min(...hi))} to ${tempLabel(Math.max(...hi))}.` : '';
-  if (!wet.length) return `Mostly dry. ${range}`.trim();
-  return `${wet[0].name === 'Today' ? 'Wet today' : `Wet ${wet[0].name}`}${wet.length > 1 ? ` and ${wet.length - 1} more day${wet.length > 2 ? 's' : ''}` : ''}. ${range}`.trim();
+  if (!days.length) return 'Daily forecast unavailable.';
+  const snow = days.find(d => d.icon === 'snow' || /freezing rain|snow|sleet|wintry/i.test([d.nightSummary, d.condition].join(' ')));
+  const headline = snow ? 'Wintry weather possible ' + snow.dateLabel + '.' :
+    wet.length ? 'Precipitation likely ' + wet[0].dateLabel + '.' :
+    days.some(d => d.pop == null) ? 'Precipitation data incomplete.' : 'Mostly dry.';
+  return [headline, range, days.length < 10 ? days.length + ' days available.' : ''].filter(Boolean).join(' ');
 }
 
 const WET_POP = 50;

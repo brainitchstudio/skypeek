@@ -7,9 +7,9 @@ import { ALERT_TYPES } from '@/lib/alerts';
 import { COLORS, iconFor, LEVEL_STYLE, temp, type Units } from '@/lib/format';
 import { REFRESH_OPTIONS, useSettings, type SettingsTab } from '@/lib/settings';
 import type { Place } from '@/lib/types';
-import { usePlaceSearch } from '@/lib/usePlaceSearch';
+import { PlaceSearch } from '@/components/PlaceSearch';
 import { usage } from '@/api/budget';
-import { orderPlaces, savePlace, toggleFavorite } from '@/lib/places';
+import { orderPlaces, removeSaved, restoreSaved, savePlace, toggleFavorite } from '@/lib/places';
 import type { Weather } from '@/lib/useWeather';
 import { BUCKETS, COLLECTING_DAYS, type ReportSource, type Stat } from '@/weather/accuracy';
 import type { SafeguardEvent } from '@/weather/safeguards';
@@ -47,10 +47,14 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
     <div className="screen settings">
       <div className="set-head">
         <div className="row-between wrap">
-          <h1 className="title small">Settings</h1>
+          <h1 id="settings-title" tabIndex={-1} className="title small">Settings</h1>
 
         </div>
         <p className="settings-intro">Preferences are saved in this browser. API keys are kept for this session unless you choose to remember them.</p>
+        <select className="settings-section" aria-label="Settings section" value={s.setTab}
+          onChange={e => set({ setTab: e.target.value as SettingsTab })}>
+          {TABS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
         <div className="tabs" aria-label="Settings sections">
           {TABS.map(([k, label]) => (
             <button type="button" key={k} aria-current={s.setTab === k ? 'page' : undefined} className={s.setTab === k ? 'on' : ''} onClick={() => set({ setTab: k })}>{label}</button>
@@ -58,14 +62,14 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
         </div>
       </div>
       <SettingsPages section={s.setTab + s.mode}>
-        {s.setTab === 'alerts' && <><div className="settings-mode"><div><h2>Alert preferences</h2><p className="help">Choose which NWS alerts get a banner or notification. Delivery switches apply to both modes.</p></div><Segmented value={s.mode} onChange={mode => set({ mode })} options={[["types", "By type"], ["tiers", "By severity"]]} /></div><ByType placeName={place.name} /></>}
+        {s.setTab === 'alerts' && <><div className="settings-mode"><div><h2>Alert preferences</h2><p className="help">Choose which NWS alerts get a banner or notification. Delivery switches apply to both modes.</p></div><Segmented label="Alert grouping" value={s.mode} onChange={mode => set({ mode })} options={[["types", "By type"], ["tiers", "By severity"]]} /></div><ByType placeName={place.name} /></>}
         {s.setTab === 'general' && <div className="settings-panel"><h2>Forecast preferences</h2><p className="lead">Choose your temperature units and how often forecasts update.</p>        <div className="field">
           <Label>Refresh every</Label>
-          <Segmented value={s.refreshI} onChange={refreshI => set({ refreshI })} options={REFRESH_OPTIONS.map(([l], i) => [i, l])} className="start" />
+          <Segmented label="Refresh every" value={s.refreshI} onChange={refreshI => set({ refreshI })} options={REFRESH_OPTIONS.map(([l], i) => [i, l])} className="start" />
         </div>
         <div className="field">
           <Label>Temperature units</Label>
-          <Segmented<Units> value={s.units} onChange={units => set({ units })} options={[['F', '°F'], ['C', '°C']]} className="start" />
+          <Segmented<Units> label="Temperature units" value={s.units} onChange={units => set({ units })} options={[['F', '°F'], ['C', '°C']]} className="start" />
         </div>
         <div className="field">
           <Label>Look Ahead details</Label>
@@ -83,7 +87,7 @@ export function SettingsScreen({ weather, place, nav, gpsError, onReplayTour, on
         <div className="field">
           <Label>Help and privacy</Label>
           <button type="button" className="link" onClick={() => nav('guide')}>How SkyPeek works</button>
-          <button type="button" className="link" onClick={onReplayTour}>Replay welcome tour</button>
+          <button type="button" className="link" id="replay-tour" onClick={onReplayTour}>Replay welcome tour</button>
           <button type="button" className="link quiet" onClick={onShowWhatsNew}>What’s new</button>
           <a className="link quiet" href="/privacy" target="_blank" rel="noreferrer">Privacy and device data</a>
         </div>
@@ -154,7 +158,7 @@ function ByTier() {
           <div className="tier" key={name}>
             <div className="stripe" style={{ background: color }} />
             <div><div className="n">{name}</div><div className="d">{desc}</div></div>
-            <Segmented dark className="three" value={s.tiers[ti]} options={[[0, 'Notify'], [1, 'Banner'], [2, 'Off']]}
+            <Segmented label={name} dark className="three" value={s.tiers[ti]} options={[[0, 'Notify'], [1, 'Banner'], [2, 'Off']]}
               onChange={v => set(c => ({ tiers: c.tiers.map((x, j) => (j === ti ? v : x)) }))} />
             <div className="list">{list.map(x => <div key={x}>{x}</div>)}</div>
           </div>
@@ -166,8 +170,13 @@ function ByTier() {
 
 function Locations({ gpsError }: { gpsError: string | null }) {
   const { s, set } = useSettings();
-  const [query, setQuery] = useState('');
-  const { results: suggest } = usePlaceSearch(query);
+  const [removed, setRemoved] = useState<{place: Place; index: number; wasViewing: boolean} | null>(null);
+  const [added, setAdded] = useState<Place | null>(null);
+  const undo = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (removed) undo.current?.focus();
+  }, [removed]);
+  const view = (p: Place) => set({ gps: false, viewingPlace: p.id, screen: 'today' });
   const [now, setNow] = useState<Record<string, Awaited<ReturnType<typeof getPlaceNow>>>>({});
 
   useEffect(() => {
@@ -176,12 +185,10 @@ function Locations({ gpsError }: { gpsError: string | null }) {
     });
   }, [s.places]);
 
-  const options = suggest.filter(p => !s.places.some(l => l.name === p.name)).slice(0, 4);
-
   return (
-    <div className="split">
+    <div className="split saved-locations">
       <div className="side">
-        <p className="lead">Choose the weather location directly from Today. Your main saved location is the fallback when device location is unavailable. Star your favorites to keep them at the top.</p>
+        <p className="lead">Select a place to see its forecast. Your main location is the fallback when GPS is unavailable. Star favorites to keep them at the top.</p>
         <div className="group">
           <ToggleRow on={s.gps} onClick={() => set(c => ({ gps: !c.gps }))}>
             <span className="row-stack"><span className="row-name">Use current location</span><span className="row-note">Follow this device’s location</span></span>
@@ -190,21 +197,24 @@ function Locations({ gpsError }: { gpsError: string | null }) {
         </div>
       </div>
       <div className="wide gap">
-        <div className="search">
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Add a city or ZIP code" aria-label="Add a city or ZIP code" />
-          {options.length > 0 && (
-            <div className="suggest">
-              {options.map(p => (
-                <button type="button" key={p.id} onClick={() => { set(c => ({ places: savePlace(c.places, p) })); setQuery(''); }}>
-                  <span>{p.name}</span><span className="add">Add</span>
-                </button>
-              ))}
-            </div>
-          )}
+        <PlaceSearch places={s.places} onChoose={(p, saved) => {
+          if (saved) { view(p); return; }
+          set(c => ({ places: savePlace(c.places, p) }));
+          setAdded(p);
+          setRemoved(null);
+        }} />
+        <div role="status" className="place-feedback">
+          {added && <>{added.name} added. <button type="button" onClick={() => view(added)}>View forecast</button></>}
+          {removed && <>{removed.place.name} removed. <button type="button" ref={undo} onClick={() => {
+            set(c => restoreSaved(c, removed.place, removed.index, removed.wasViewing));
+            setRemoved(null);
+            requestAnimationFrame(() => document.getElementById('view-' + removed.place.id)?.focus());
+          }}>Undo</button></>}
         </div>
         <div>
           {orderPlaces(s.places).map(p => {
             const def = p.id === s.defaultPlace, n = now[p.id];
+            const viewing = !s.gps && p.id === (s.viewingPlace ?? s.defaultPlace);
             return (
               <div className="loc" key={p.id}>
                 <button type="button" className="star" aria-label={`Favorite ${p.name}`} aria-pressed={!!p.favorite}
@@ -212,11 +222,20 @@ function Locations({ gpsError }: { gpsError: string | null }) {
                   <Star size={18} fill={p.favorite ? 'currentColor' : 'none'} aria-hidden />
                 </button>
                 {n ? <Icon kind={iconFor(n.condition, n.isDaytime)} /> : <div />}
-                <div className="nm"><div className="a">{p.name}</div><div className="b">{p.region}</div></div>
+                <button type="button" className="nm" id={'view-' + p.id} onClick={() => view(p)} aria-label={'View forecast for ' + p.name}>
+                  <span className="a">{p.name}</span><span className="b">{p.region}</span>
+                  <span className="place-action">{viewing ? 'Viewing now' : 'View forecast'}</span>
+                </button>
                 <div className="tmp">{temp(n?.tempF, s.units)}</div>
-                <button type="button" className={`def${def ? ' on' : ''}`} onClick={() => set({ defaultPlace: p.id })}>{def ? 'Main location' : 'Make main'}</button>
-                <button type="button" className="rm" style={{ visibility: def ? 'hidden' : 'visible' }}
-                  onClick={() => set(c => ({ places: c.places.filter(x => x.id !== p.id) }))}>Remove</button>
+                <div className="place-actions">
+                  {def ? <span className="def on">Main location</span> :
+                    <button type="button" className="def" aria-label={'Make ' + p.name + ' main'} onClick={() => set({ defaultPlace: p.id })}>Make main</button>}
+                  {!def && <button type="button" className="rm" aria-label={'Remove ' + p.name} onClick={() => {
+                    setRemoved({ place: p, index: s.places.indexOf(p), wasViewing: s.viewingPlace === p.id });
+                    setAdded(null);
+                    set(c => removeSaved(c, p.id));
+                  }}>Remove</button>}
+                </div>
               </div>
             );
           })}
@@ -461,17 +480,17 @@ function RadarSettings() {
     : 'Observed precipitation imagery. Availability and detail depend on the source.';
   return <div className="settings-panel"><h2>Radar & maps</h2><p className="lead">Choose a map background and the imagery shown when radar opens. Layers and station products can be changed on the map.</p>        <div className="field">
           <Label>Radar base map</Label>
-          <Segmented value={s.basemap === 2 ? 2 : 0} onChange={basemap => set({ basemap })} options={[[0, 'Flat'], [2, 'Satellite']]} className="start" />
+          <Segmented label="Radar base map" value={s.basemap === 2 ? 2 : 0} onChange={basemap => set({ basemap })} options={[[0, 'Flat'], [2, 'Satellite']]} className="start" />
           <div className="help">Map data from OpenStreetMap through OpenFreeMap. Satellite imagery from Esri. No key needed.</div>
         </div>
         <div className="field">
           <Label>Radar imagery</Label>
-          <Segmented value={s.radarSrc} onChange={radarSrc => set({ radarSrc })} options={[[4, 'NOAA national'], [5, 'NOAA station'], [1, 'RainViewer'], [2, 'OpenWeather'], [3, 'Tomorrow.io'], [0, 'Demo']]} className="start" />
+          <Segmented label="Radar imagery" value={s.radarSrc} onChange={radarSrc => set({ radarSrc })} options={[[4, 'NOAA national'], [5, 'NOAA station'], [1, 'RainViewer'], [2, 'OpenWeather'], [3, 'Tomorrow.io'], [0, 'Demo']]} className="start" />
           <div className="help" style={{ color: radarBad ? '#b3261e' : undefined }}>{radarNote}</div>
         </div>
         <div className="field">
           <Label>Simulated radar outlook</Label>
-          <Segmented value={FORECAST_HOURS.includes(s.radarForecastHours as typeof FORECAST_HOURS[number]) ? s.radarForecastHours : 6} onChange={radarForecastHours => set({ radarForecastHours })} options={FORECAST_HOURS.map(hours => [hours, `${hours} hr`])} className="start" />
+          <Segmented label="Simulated radar outlook" value={FORECAST_HOURS.includes(s.radarForecastHours as typeof FORECAST_HOURS[number]) ? s.radarForecastHours : 6} onChange={radarForecastHours => set({ radarForecastHours })} options={FORECAST_HOURS.map(hours => [hours, `${hours} hr`])} className="start" />
           <div className="help">Sets how far the optional HRRR model frames extend beyond observed radar. The range also appears in radar playback.</div>
         </div>
         <div className="field">

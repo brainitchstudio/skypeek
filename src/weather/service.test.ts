@@ -265,10 +265,11 @@ describe('bad data from a live provider', () => {
   it('labels a rain chance that is not a normal hourly chance', async () => {
     override = u => (u.includes('/points/') ? new Response('{}', { status: 404 }) : u.includes('weatherapi') ? ok({
       location: { tz_id: 'UTC' },
-      forecast: { forecastday: [{ date: '2026-11-05', day: { maxtemp_c: 12, mintemp_c: 2, condition: { text: 'Rain' } }, hour: Array.from({ length: 30 }, (_, i) => ({ time_epoch: (hourStart + i * H) / 1000, temp_c: 8, chance_of_rain: 60, condition: { text: 'Rain' } })) }] },
+      forecast: { forecastday: [{ date: '2026-11-05', day: { maxtemp_c: 12, mintemp_c: 2, condition: { text: 'Rain' } }, hour: Array.from({ length: 30 }, (_, i) => ({ time_epoch: (hourStart + i * H) / 1000, temp_c: 8, chance_of_rain: 60, chance_of_snow: i === 0 ? 20 : undefined, condition: { text: 'Rain' } })) }] },
     }) : (null as unknown as Response));
     const s = await tick(req({ place: fresh(), keys: { weatherapi: 'k' } }));
-    expect(s.forecast!.hours[0]).toMatchObject({ pop: 60, popKind: 'rain', windMph: null });
+    expect(s.forecast!.hours[0]).toMatchObject({ pop: 60, popKind: 'rain', snowPct: 20, windMph: null });
+    expect(s.forecast!.hours[1].snowPct).toBeUndefined();
   });
 
   it('includes the safeguards in the export', async () => {

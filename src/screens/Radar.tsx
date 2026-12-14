@@ -1,5 +1,5 @@
 import { Layers3, LocateFixed, Map, MapPin, Minus, Pause, Play, Plus, RadioTower, Search, SkipBack, SkipForward, FastForward, X, Zap } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PointCheckCard } from './PointCheckCard';
 import { LightningCard, PointCard, StormCard, WarningCard } from './RadarInfo';
 import { DockCheck, DockMenu, DockTool } from './RadarDock';
@@ -39,7 +39,7 @@ let lastSource: { choice: number; swapped: string | null } | null = null;
 /** A message over the map. `key` names the condition, so a dismissed one stays gone until that condition ends. */
 type Notice = { key: string; text: string; tone?: 'err' | 'good' };
 
-export function RadarScreen({ weather, place, nav }: ScreenProps) {
+export function RadarScreen({ weather, place, nav, initialAlert }: ScreenProps & { initialAlert?: string | null }) {
   const { s, set } = useSettings();
   const basemap = s.basemap === 2 ? 2 : 0;
   const el = useRef<HTMLDivElement>(null);
@@ -69,7 +69,9 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
   onRadarSite.current = id => { setSelectedSiteId(id); setPick(null); setDockMenu(null); };
   const [mapWarnings, setMapWarnings] = useState<WeatherAlert[]>([]);
   const [placeCounty, setPlaceCounty] = useState<string | null>(null);
-  const [showAlerts, setShowAlerts] = useState(false);
+  const [showAlerts, setShowAlerts] = useState(!!initialAlert);
+  const [linkedId, setLinkedId] = useState(initialAlert);
+  const linkedAlert = weather.alerts.find(a => a.id === linkedId);
   const [warningsError, setWarningsError] = useState(false);
   const [warningsState, setWarningsState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [history, setHistory] = useState<{ at: number; cells: StormCell[]; phase: 'loading' | 'ready' | 'failed' | 'limited' } | null>(null);
@@ -306,13 +308,17 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
   );
 
   useEffect(() => { setPick(null); }, [place.lat, place.lon]);
+  useEffect(() => {
+    if (pick || check || selectedSiteId || !showAlerts) setLinkedId(null);
+  }, [pick, check, selectedSiteId, showAlerts]);
+  const linkedPlace = useRef(place.id);
+  useEffect(() => {
+    if (place.id !== linkedPlace.current) setLinkedId(null);
+    linkedPlace.current = place.id;
+  }, [place.id]);
 
   useEffect(() => {
     ctrl.current?.markPick(pick && !pick.stormId ? pick : null);
-    if (!pick) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPick(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, [pick]);
 
   const pickedStorm = pick?.stormId ? alignedStorms.find(c => c.id === pick.stormId) : undefined;
@@ -340,18 +346,31 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
   useEffect(() => { if (!canCheck) setCheck(null); }, [canCheck]);
   const startCheck = (source: CheckSource, found?: { warning?: WeatherAlert }) => { setPick(null); setCheck({ source, ...found, spot: null }); };
   const pickAgain = () => setCheck({ source: { kind: 'pick-storm' }, spot: null });
-  useEffect(() => {
-    if (!check) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setCheck(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [check !== null]); // eslint-disable-line react-hooks/exhaustive-deps
-
   /** Only one dock menu is open at a time. Leaving search drops its pin. */
-  const showMenu = (next: string | null) => {
+  const showMenu = useCallback((next: string | null) => {
+    if (next === null && dockMenu) {
+      document.querySelector<HTMLButtonElement>('.tool button[aria-expanded="true"], .dock-search-trigger[aria-expanded="true"]')?.focus();
+    }
     if (dockMenu === 'search' && next !== 'search') ctrl.current?.clearPin();
     setDockMenu(next);
-  };
+  }, [dockMenu]);
+  const cancelCheck = useCallback(() => {
+    setCheck(null);
+    document.querySelector<HTMLButtonElement>('.tool-ruler button')?.focus();
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], .mobile-nav-panel')) return;
+      if (dockMenu) showMenu(null);
+      else if (selectedSiteId) setSelectedSiteId(null);
+      else if (pick) setPick(null);
+      else if (check) cancelCheck();
+      else if (linkedId) setLinkedId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dockMenu, selectedSiteId, pick, check, linkedId, showMenu, cancelCheck]);
+
   const toggleMenu = (id: string) => showMenu(dockMenu === id ? null : id);
 
   const { alerts } = weather;
@@ -394,6 +413,8 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
   const lightningDistance = [closestStrike?.miles, nearLightning?.miles].filter((m): m is number => m !== null && m !== undefined).reduce<number | null>((best, miles) => best === null ? miles : Math.min(best, miles), null);
   const lightningDanger = lightningDistance !== null && lightningDistance <= LIGHTNING_SAFETY_MI;
   const historical = !simulated && view.historical;
+  const enabledLayers = active.filter(Boolean).length + Number(showAlerts) + Number(showRadarSites);
+  const layerSummary = `${enabledLayers} ${enabledLayers === 1 ? 'layer' : 'layers'} enabled`;
   const liveOverlayNames = [...(showAlerts ? ['NWS alerts'] : []), ...(active[2] ? ['lightning'] : []), ...(active[3] ? ['wind'] : []), ...(active[4] ? ['temperature'] : []), 'spot readings'];
   const pickedWarnings = pick?.alertIds.map(id => mapAlerts.find(w => w.id === id)).filter((w): w is WeatherAlert => !!w) ?? [];
   const pickedLightning = pick?.lightningId ? lightningStrikes.find(x => x.id === pick.lightningId) : undefined;
@@ -441,7 +462,7 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
             <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => ctrl.current?.zoom(-1)}><Minus size={21} aria-hidden /></button>
           </div>
           <button type="button" className="dock-control" aria-label="Back to my location" title="Back to my location" onClick={() => ctrl.current?.recenter()}><LocateFixed size={21} aria-hidden /></button>
-          <DockTool label="Layers" ariaLabel={`Layers menu${alerts.length ? `, ${alerts.length} active alert${alerts.length === 1 ? '' : 's'} at ${place.name}` : ''}`} icon={Layers3} tone="tool-source" open={dockMenu === 'layers'} onClick={() => toggleMenu('layers')}>
+          <DockTool label="Layers" ariaLabel={`Layers menu, ${layerSummary}${alerts.length ? `, ${alerts.length} active alert${alerts.length === 1 ? '' : 's'} at ${place.name}` : ''}`} icon={Layers3} tone="tool-source" open={dockMenu === 'layers'} onClick={() => toggleMenu('layers')}>
             {alerts.length > 0 && <span className="count">{alerts.length}</span>}
           </DockTool>
           <DockTool label="Map radar imagery" icon={RadioTower} tone="tool-source" open={dockMenu === 'source'} onClick={() => toggleMenu('source')} />
@@ -473,7 +494,7 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
           {siteHealth?.id === selectedSite.id && siteHealth.value?.at && <small>Report: {new Date(siteHealth.value.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>}
           <div className="radar-site-actions"><button type="button" className="radar-site-open" onClick={viewStation}>View radar</button><button type="button" onClick={() => setSelectedSiteId(null)}>Cancel</button></div>
         </section>}
-        {dockMenu === 'layers' && <DockMenu kicker="MAP OVERLAYS" title="Layers" onClose={() => showMenu(null)}>
+        {dockMenu === 'layers' && <DockMenu kicker={layerSummary} title="Layers" onClose={() => showMenu(null)}>
           {LAYERS.map((name, i) => <DockCheck key={name} label={name} checked={active[i]} onToggle={() => setActive(current => current.map((value, index) => index === i ? !value : value))} />)}
           <DockCheck label={`Alerts${alerts.length ? ` · ${alerts.length} at ${place.name}` : ''}`} checked={showAlerts} onToggle={() => { setShowAlerts(value => !value); setPick(null); }} />
           <DockCheck label="Weather stations" checked={showRadarSites} onToggle={() => { setShowRadarSites(value => !value); setSelectedSiteId(null); }} />
@@ -502,6 +523,16 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
           <small>{src === 5 && product.id === 'sr_bvel' ? 'Velocity toward or away from the radar, not surface wind.' : noaa ? 'Original NOAA imagery. Blank areas can be outside coverage.' : 'Original provider imagery.'}</small>
         </DockMenu>}
         {dockMenu === 'search' && <RadarSearch onPick={p => ctrl.current?.showPlace(p)} onClose={() => showMenu(null)} />}
+        {linkedId && !dockMenu && !pick && !check && !selectedSiteId && showAlerts && (
+          !simulated && linkedAlert && weather.alertFeed.status === 'fresh'
+            ? <WarningCard warnings={[linkedAlert]} onClose={() => setLinkedId(null)}
+                onCheck={canCheck ? w => startCheck({ kind: 'warning', id: w.id }, { warning: w }) : undefined} />
+            : <div className="radar-source-status check-prompt" role="status">
+              <small>{simulated ? 'Demo mode. Select live radar imagery to see alerts.' : weather.alertFeed.status === 'fresh' ? 'This alert is no longer listed.' : 'Unable to verify this alert right now.'}</small>
+              {simulated && <button type="button" onClick={() => showMenu('source')}>Choose imagery</button>}
+              <button type="button" onClick={() => setLinkedId(null)}>Dismiss</button>
+            </div>
+        )}
         {pickedStorm && active[1] && <StormCard storm={pickedStorm} place={place} at={selectedAt} onCheck={canCheck ? () => startCheck({ kind: 'pick-storm', from: { lat: pickedStorm.lat, lon: pickedStorm.lon } }) : undefined} onClose={() => setPick(null)} />}
         {pickedLightning && active[2] && <LightningCard strike={pickedLightning} place={place} onClose={() => setPick(null)} />}
         {active[1] && !simulated && <div className="radar-source-status" role="status"><small>{view.forecast ? 'Storm tracks are hidden on forecast frames.' : selectedAt === undefined ? 'Storm tracks: latest reports; imagery time unavailable.' : history?.at !== selectedAt || history.phase === 'loading' ? 'Loading storm reports for this frame…' : history.phase === 'limited' ? 'Storm replay paused by request limit.' : history.phase === 'failed' ? 'Storm reports unavailable for this frame.' : `${alignedStorms.length} storm cells within 5 minutes of this frame.`}</small></div>}
@@ -511,13 +542,14 @@ export function RadarScreen({ weather, place, nav }: ScreenProps) {
           <PointCard key={`${pick.lat},${pick.lon}`} pick={pick} storms={stormError ? null : storms} alerts={alerts} units={s.units} stamp={tick} historical={historical}
             nav={nav} onClose={() => setPick(null)} />
         )}
-        {check && !check.spot && !stormMode && <div className="radar-source-status" role="status"><small>Click a spot on the map</small></div>}
+        {check && !check.spot && !stormMode && <div className="radar-source-status check-prompt" role="status"><small>Select a spot on the map</small><button type="button" onClick={cancelCheck}>Cancel SpotCheck</button></div>}
         {prompt && <div className="radar-source-status check-prompt" role="status">
           <small>{prompt.text}</small>
+          <button type="button" onClick={cancelCheck}>Cancel SpotCheck</button>
           {prompt.skip && <button type="button" onClick={() => setCheck({ source: { kind: 'none' }, spot: null })}>Skip, just check a spot</button>}
           {prompt.again && <button type="button" onClick={pickAgain}>Pick a storm again</button>}
         </div>}
-        {check?.spot && <PointCheckCard check={pointCheck} source={check.source} spot={check.spot} units={s.units} warning={check.warning} scanAt={timeline[view.latest]?.at} onPickAgain={pickAgain} onClose={() => setCheck(null)} />}
+        {check?.spot && <PointCheckCard check={pointCheck} source={check.source} spot={check.spot} units={s.units} warning={check.warning} scanAt={timeline[view.latest]?.at} onPickAgain={pickAgain} onClose={cancelCheck} />}
         {notices.filter(x => !dismissed.includes(x.key)).map(x => (
           <div key={x.key} className={`radar-pill${x.tone ? ` ${x.tone}` : ''}`} role="status">
             <span>{x.text}</span>

@@ -44,14 +44,14 @@ function OnboardingFrame({ children, scene, titleId, onCancel, location = false,
   </dialog>;
 }
 
-export function LocationWelcome({ scene, onChoose }: { scene: Scene; onChoose: (place: Place) => void }) {
+export function LocationWelcome({ scene, onChoose, onPreview }: { onPreview: () => void; scene: Scene; onChoose: (place: Place) => void }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Place | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const { results, status } = usePlaceSearch(query);
+  const { results, status, retry } = usePlaceSearch(query);
   const showResults = query.trim().length >= 2 && !selected;
   const select = (place: Place) => { setSelected(place); setQuery(place.name); };
-  return <OnboardingFrame scene={scene} titleId="location-title" onCancel={() => {}} location locationSelected={!!selected}>
+  return <OnboardingFrame scene={scene} titleId="location-title" onCancel={onPreview} location locationSelected={!!selected}>
     <div className="onboard-overline">WELCOME TO SKY PEEK</div>
     <h2 id="location-title">Where should we look first?</h2>
     <p>Choose a city or ZIP code to build your forecast, center the radar, and show nearby alerts.</p>
@@ -65,7 +65,7 @@ export function LocationWelcome({ scene, onChoose }: { scene: Scene; onChoose: (
         {results.slice(0, 5).map(place => <button type="button" key={place.id} onClick={() => select(place)}>
           <strong>{place.name}</strong><span>{place.region}</span>
         </button>)}
-        {!results.length && <div className="onboard-search-status">{status === 'failed' ? 'Search is unavailable right now. Try again shortly.' : status === 'done' ? 'No places found. Try a nearby city.' : 'Searching…'}</div>}
+        {!results.length && <div className="onboard-search-status">{status === 'failed' ? <button type="button" onClick={retry}>Search unavailable · Try again</button> : status === 'done' ? 'No places found. Try a nearby city.' : 'Searching…'}</div>}
       </div>}
     </div>
     {selected && <div className="onboard-selected">
@@ -76,6 +76,7 @@ export function LocationWelcome({ scene, onChoose }: { scene: Scene; onChoose: (
         <button type="button" className="onboard-primary" onClick={() => onChoose(selected)}>Confirm location <span aria-hidden>→</span></button>
       </div>
     </div>}
+    <div className="onboard-actions"><button type="button" className="onboard-quiet" onClick={onPreview}>Explore with Brooklyn, NY</button></div>
     <p className="onboard-location-note">You can add more places later in Settings.</p>
   </OnboardingFrame>;
 }
@@ -111,6 +112,7 @@ export function WelcomeTour({ scene, step, onBack, onNext, onSkip }: {
 
 export function WhatsNew({ scene, releases, onClose }: { scene: Scene; releases: Release[]; onClose: () => void }) {
   return <OnboardingFrame scene={scene} titleId="release-title" onCancel={onClose}>
+    <div className="onboard-actions"><span /><button type="button" className="onboard-quiet" onClick={onClose}>Close</button></div>
     <div className="onboard-icon"><Sun size={24} strokeWidth={1.8} aria-hidden /></div>
     <div className="onboard-overline">SKY PEEK · VERSION {APP_VERSION}</div>
     <h2 id="release-title">What’s new</h2>

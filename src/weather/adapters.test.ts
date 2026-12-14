@@ -113,6 +113,7 @@ describe('WeatherAPI', () => {
     expect(weatherapi.plan('current', { lat: 1, lon: 2, key: 'k' }).covers).toEqual(['forecast', 'current']);
     expect(n.fact).toMatchObject({ kind: 'analysis', at: 1_800_000_000_000, tempC: 8 });
     expect(n.points[0].windMs).toBeCloseTo(10);
+    expect(n.points[0].snowProbability).toBeCloseTo(.1);
     expect(n.days[0].hiC).toBe(12);
   });
   it('treats chance_of_rain as rain only and never uses the yes/no flag as a probability', () => {

@@ -15,6 +15,7 @@ export type Point = {
   start: number; end: number;
   tempC: number | null; dewC: number | null;
   windMs: number | null; windDeg: number | null; gustMs: number | null;
+  snowProbability?: number | null;
   pop: number | null; cloud: number | null;
   cond: Cond; text: string; isDay: boolean | null;
 };

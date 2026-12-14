@@ -2,7 +2,7 @@ import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ScreenProps } from './shared';
 import { getNearestLightning, getPointAlerts, getPointWeather, type StormCell } from '@/api/layers';
-import { temp, wmoText, type Units } from '@/lib/format';
+import { clock, temp, wmoText, type Units } from '@/lib/format';
 import type { Place, WeatherAlert } from '@/lib/types';
 import type { MapPick } from '@/radar/controller';
 import { arrivalPhrase, lightningPhrase, stormArrival } from '@/radar/proximity';
@@ -68,9 +68,10 @@ export function PointCard({ pick, storms, alerts, units, stamp, nav, onClose, hi
       <dl>
         <Row label="Feels like">{shown(weather, w => temp(w.feelsF, units))}</Row>
         <Row label="Wind">{shown(weather, w => `${Math.round(w.windMph)} mph from ${degToCompass(w.windFrom)}`)}</Row>
-        <Row label="Rain, next hour">{shown(weather, w => (w.rainPct === null ? 'Unknown' : `${w.rainPct}%`))}</Row>
+        <Row label="Precipitation">{shown(weather, w => !w.precipitation.length ? 'Unavailable' :
+          w.precipitation.map(p => <div key={p.at}>{clock(new Date(p.at), Intl.DateTimeFormat().resolvedOptions().timeZone)} · {p.chance == null ? 'Unknown' : p.chance + '%'}</div>))}</Row>
         <Row label="Storms">
-          {!storms ? 'Unavailable' : !arrival ? 'None due within an hour' : arrival.minutes === 0 ? 'Here now' : `May arrive ${arrivalPhrase(arrival.minutes)}`}
+          {!storms ? 'Unavailable' : !arrival ? 'No projected arrival' : arrival.minutes === 0 ? 'Here now' : `May arrive ${arrivalPhrase(arrival.minutes)}`}
         </Row>
         <Row label="Lightning">{shown(lightning, lightningPhrase)}</Row>
         {here.length === 0 && <Row label="Alerts">{shown(nearby, () => 'None')}</Row>}
@@ -85,6 +86,7 @@ export function PointCard({ pick, storms, alerts, units, stamp, nav, onClose, hi
           })}
         </div>
       )}
+      <p className="warning-footnote">Hourly precipitation chances use your device’s time zone.</p>
       {historical && <p className="warning-footnote">These spot readings, alerts, and lightning are current, not observations from the selected radar frame.</p>}
     </Card>
   );
@@ -120,13 +122,13 @@ export function WarningCard({ warnings, onCheck, onClose }: { warnings: WeatherA
       </label>}
       <dl>
         <Row label="When">{warning.when}</Row>
-        <Row label="Area">{warning.area || 'See warning polygon'}</Row>
+        <Row label="Area">{warning.area || (warning.geometry ? 'See warning polygon' : 'Area unavailable')}</Row>
         <Row label="Issued by">{warning.sender}</Row>
       </dl>
       {warning.body && <p className="warning-body">{warning.body}</p>}
       {warning.instructionText && <div className="warning-instructions"><strong>What to do</strong><p>{warning.instructionText}</p></div>}
       {onCheck && <button type="button" className="check-here" onClick={() => onCheck(warning)}>SpotCheck</button>}
-      <p className="warning-footnote">Official NWS alert. This polygon is current even when a historical radar frame is selected.</p>
+      <p className="warning-footnote">Official NWS alert. {warning.geometry ? 'The alert overlay is current even on past radar frames.' : 'No polygon published. County shading may cover a wider area.'}</p>
     </Card>
   );
 }

@@ -115,17 +115,23 @@ export async function getPlaceNow(place: Place) {
   return { tempF: p.temperature, condition: p.shortForecast, isDaytime: p.isDaytime };
 }
 
-export type PointHour = { startTime: string; tempF: number; wind: string; rainPct: number | null; condition: string };
+export type PointHour = { startTime: string; tempF: number; wind: string; precipPct: number | null; condition: string };
 
 /** The hour in progress at any spot. Unlike getPoint, it saves nothing: the spot may be a one-off map tap. */
 /** The hourly period holding `at`. */
 export async function getPointHour(lat: number, lon: number, at = Date.now()): Promise<PointHour> {
   const pt = await cachedJson<{ properties: { forecastHourly: string } }>(`${NWS}/points/${lat.toFixed(4)},${lon.toFixed(4)}`, 10 * MINUTE, 'nws');
   const j = await cachedJson<{ properties: { periods: NwsPeriod[] } }>(pt.properties.forecastHourly, 10 * MINUTE, 'nws');
-  const p = j.properties.periods.find(x => new Date(x.startTime).getTime() > at - 3_600_000); // mapHours' rule: keep the hour in progress
+  const p = j.properties.periods.find(period => {
+    const start = Date.parse(period.startTime);
+    const end = period.endTime ? Date.parse(period.endTime) : start + 3_600_000;
+    return start <= at && at < end;
+  });
   if (!p) throw new Error('no current hour');
   if (typeof p.temperature !== 'number' || !inLimits('tempC', ((p.temperature - 32) * 5) / 9)) throw new Error('impossible temperature');
-  return { startTime: p.startTime, tempF: p.temperature, wind: p.windSpeed, rainPct: p.probabilityOfPrecipitation?.value ?? null, condition: p.shortForecast };
+  const chance = p.probabilityOfPrecipitation?.value;
+  const precipPct = typeof chance === 'number' && inLimits('pop', chance / 100) ? chance : null;
+  return { startTime: p.startTime, tempF: p.temperature, wind: p.windSpeed, precipPct, condition: p.shortForecast };
 }
 
 export async function searchPlaces(q: string): Promise<Place[]> {

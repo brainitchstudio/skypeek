@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanText, levelOf, mapAlert, routeAlert, splitInstructions } from './alerts';
-import { dailyOutlook, hourlyOutlook, hourlySlots, mapDays, mapHours, mergeExtended, parseWind, todaySummary, type NwsPeriod } from './forecast';
+import { chanceBar, chanceLabel, currentForecastHour, dailyOutlook, hourlyOutlook, hourlySlots, mapDays, mapHours, mergeExtended, parseWind, todaySummary, type NwsPeriod } from './forecast';
 import { clock, iconFor, temp } from './format';
 import type { Day, Forecast, Hour } from './types';
 
@@ -96,9 +96,9 @@ describe('forecast', () => {
 
   it('writes outlooks from the data', () => {
     const lab = (s: string) => s;
-    expect(hourlyOutlook([hour('a', 0), hour('b', 80, 'storm'), hour('c', 70), hour('d', 0)], lab)).toBe('Storms likely b – d. Some hours are unavailable.');
-    expect(hourlyOutlook([hour('a', 0)], lab)).toBe('No rain indicated in the available hourly forecast. Some hours are unavailable.');
-    expect(dailyOutlook([], String)).toBe('Mostly dry.');
+    expect(hourlyOutlook([hour('a', 0), hour('b', 80, 'storm'), hour('c', 70), hour('d', 0)], lab)).toBe('Storms likely around b. Some hours are unavailable.');
+    expect(hourlyOutlook([hour('a', 0)], lab)).toBe('Precipitation chances up to 0%. Some hours are unavailable.');
+    expect(dailyOutlook([], String)).toBe('Daily forecast unavailable.');
   });
 
   it('shows missing hours without inventing forecast values or claiming a dry stretch', () => {
@@ -288,4 +288,37 @@ describe('alerts', () => {
     expect(routeAlert('Watch', 'x', q)).toBe('banner');
     expect(routeAlert('Statement', 'x', q)).toBe('off');
   });
+});
+
+describe('precipitation wording', () => {
+  it('handles explicit snow chances and a transition to rain', () => {
+    const snow = { ...hour('2026-12-01T12:00Z', 0, 'snow'), popKind: 'rain' as const, snowPct: 80 };
+    const rain = hour('2026-12-01T13:00Z', 70);
+    expect(hourlyOutlook([snow, rain], s => s.slice(11, 16))).toContain('Snow likely around 12:00, then rain around 13:00');
+    expect(hourlyOutlook([{ ...snow, snowPct: undefined }], s => s)).toContain('Wintry');
+  });
+
+  it('never calls unknown daily chances dry', () => {
+    const days = mapDays([period({ probabilityOfPrecipitation: undefined })], [], TZ);
+    expect(dailyOutlook(days, String)).toContain('incomplete');
+  });
+});
+
+it('labels only the current forecast period as Now', () => {
+  const now = Date.parse('2026-12-15T01:00Z');
+  expect(currentForecastHour('2026-12-15T00:00Z', now)).toBe(false);
+  expect(currentForecastHour('2026-12-15T01:00Z', now)).toBe(true);
+  expect(currentForecastHour('2026-12-15T02:00Z', now)).toBe(false);
+});
+
+it('keeps hourly snow probabilities distinct from rain and total precipitation', () => {
+  const snow = { ...hour('2026-12-15T01:00Z', 0, 'snow'), condition: 'Snow showers', popKind: 'rain' as const };
+  expect(chanceLabel(snow)).toBe('Snow chance unavailable · Rain 0%');
+  expect(chanceBar({ ...snow, snowPct: 85 })).toBe(85);
+  expect(chanceBar(snow)).toBe(snow.pop);
+  expect(chanceLabel({ ...snow, snowPct: 85 })).toBe('Snow 85% · Rain 0%');
+  expect(chanceLabel({ ...snow, popKind: '3h', pop: 75 })).toBe('Precip. (3h) 75%');
+  expect(chanceLabel({ ...snow, popKind: undefined, pop: null })).toBe('Precip. unavailable');
+  const uncertain = { ...snow, popKind: undefined, pop: 85, snowPct: 20 };
+  expect(hourlyOutlook([uncertain], String)).not.toContain('Snow likely');
 });
